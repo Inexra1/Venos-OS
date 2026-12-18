@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import com.venos.launcher.domain.model.AppShortcutItem
 import com.venos.launcher.domain.model.ComponentKey
 import com.venos.launcher.domain.model.InstalledAppRaw
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +211,9 @@ class InstalledAppsProvider(
         try {
           val discovered = queryLaunchableApps()
           _appsState.value = AppsLoadState.Loaded(discovered)
+        } catch (e: CancellationException) {
+          // Preserve structured cancellation when the owning coroutine is stopped.
+          throw e
         } catch (e: Exception) {
           _appsState.value = AppsLoadState.Error(
             e.localizedMessage ?: "Unable to query installed applications."
