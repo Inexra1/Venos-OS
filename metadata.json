@@ -1,0 +1,6 @@
+{
+  "name": "Venos Launcher",
+  "description": "A calm, typography-led, offline-first Android home-screen launcher.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

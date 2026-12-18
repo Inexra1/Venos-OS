@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="venos_night">#131B28</color>
+    <color name="venos_teal">#5FA8A0</color>
+    <color name="venos_ivory">#F5F3EE</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

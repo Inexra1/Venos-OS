@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Venos Launcher</string>
+    <string name="app_tagline">Calm, typography-led, offline-first home screen.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_finish">Start using Venos</string>
+    <string name="onboarding_step_1_title">Welcome to Venos</string>
+    <string name="onboarding_step_1_body">A quiet, single-column home screen built for focus. Everything stays on your device — no accounts, no analytics, no internet permission.</string>
+    <string name="onboarding_step_2_title">Tailor your space</string>
+    <string name="onboarding_step_2_body">Choose how Venos looks and feels. You can refine every detail later in Settings.</string>
+    <string name="onboarding_step_3_title">Make Venos your Home</string>
+    <string name="onboarding_step_3_body">Set Venos Launcher as your default Home app so pressing the Home button always brings you here.</string>
+    <string name="onboarding_set_default">Set as default launcher</string>
+    <string name="onboarding_default_confirmed">Venos is your default launcher</string>
+    <string name="onboarding_default_pending">Not yet set as default Home app</string>
+    <string name="onboarding_open_home_settings">Open Home settings</string>
+
+    <!-- Home -->
+    <string name="search_apps_hint">Search apps</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_close">Close search</string>
+    <string name="search_no_results">No apps match “%1$s”</string>
+    <string name="search_no_results_hint">Try a shorter name, custom alias, or check Hidden Apps in Settings.</string>
+    <string name="section_favorites">Favorites</string>
+    <string name="section_recent">Recently opened</string>
+    <string name="section_all_apps">All apps</string>
+    <string name="section_widgets">Widgets</string>
+    <string name="favorites_empty_title">Pin your essentials</string>
+    <string name="favorites_empty_body">Long-press any app below to pin it to Favorites or organize it into a folder.</string>
+    <string name="apps_loading">Discovering installed apps…</string>
+    <string name="apps_empty_title">No launchable apps found</string>
+    <string name="apps_empty_body">All apps may be hidden or unavailable. Check Hidden Apps in Settings or refresh.</string>
+    <string name="apps_error_title">Could not load apps</string>
+    <string name="apps_retry">Refresh</string>
+    <string name="cd_settings">Open Venos settings</string>
+    <string name="cd_search">Search apps</string>
+    <string name="cd_alphabet_index">Alphabetical quick index</string>
+    <string name="cd_app_icon">%1$s icon</string>
+    <string name="cd_folder_icon">%1$s folder</string>
+    <string name="cd_add_widget">Add widget</string>
+
+    <!-- App Actions -->
+    <string name="action_open_app">Open app</string>
+    <string name="action_add_favorite">Add to favorites</string>
+    <string name="action_remove_favorite">Remove from favorites</string>
+    <string name="action_add_to_folder">Add to folder</string>
+    <string name="action_remove_from_folder">Remove from folder</string>
+    <string name="action_rename_label">Rename display label</string>
+    <string name="action_reset_label">Restore original name</string>
+    <string name="action_hide_app">Hide app</string>
+    <string name="action_unhide_app">Unhide app</string>
+    <string name="action_app_info">App info</string>
+    <string name="action_shortcuts_heading">App shortcuts</string>
+    <string name="launch_error_unavailable">Unable to open %1$s. It may have been uninstalled or disabled.</string>
+    <string name="shortcut_error_unavailable">Could not launch shortcut.</string>
+
+    <!-- Folders & Favorites -->
+    <string name="folder_create">New folder</string>
+    <string name="folder_rename">Rename folder</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_name_hint">Folder name</string>
+    <string name="folder_empty">No apps in this folder yet.</string>
+    <string name="folder_manage_apps">Manage folder apps</string>
+    <string name="favorites_manage">Manage favorites</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="drag_handle">Drag to reorder</string>
+
+    <!-- Widgets -->
+    <string name="widgets_manage">Manage widgets</string>
+    <string name="widgets_picker_title">Add a widget</string>
+    <string name="widgets_empty">No widgets added yet. Add a widget to show it in the optional widget area.</string>
+    <string name="widgets_unavailable">Widget provider unavailable</string>
+    <string name="widgets_bind_denied">Widget permission was not granted.</string>
+    <string name="widgets_config_cancelled">Widget setup was cancelled.</string>
+    <string name="widgets_remove">Remove widget</string>
+    <string name="widgets_taller">Increase height</string>
+    <string name="widgets_shorter">Decrease height</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_behavior">Behavior</string>
+    <string name="settings_section_organization">App organization</string>
+    <string name="settings_section_data">Data &amp; backup</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_default_launcher">Default Home app</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_accent">Accent color</string>
+    <string name="settings_text_size">Text size</string>
+    <string name="settings_text_weight">Text weight</string>
+    <string name="settings_show_icons">Show app icons</string>
+    <string name="settings_icon_size">Icon size</string>
+    <string name="settings_list_spacing">List spacing</string>
+    <string name="settings_list_alignment">List alignment</string>
+    <string name="settings_show_clock">Show clock</string>
+    <string name="settings_show_seconds">Show seconds on clock</string>
+    <string name="settings_show_date">Show date</string>
+    <string name="settings_show_greeting">Show greeting</string>
+    <string name="settings_greeting_text">Custom greeting</string>
+    <string name="settings_show_alphabet">Show alphabet index</string>
+    <string name="settings_show_letter_headings">Show letter headings</string>
+    <string name="settings_sticky_headers">Sticky letter headers</string>
+    <string name="settings_show_favorites">Show Favorites section</string>
+    <string name="settings_hide_favorites_all">Hide Favorites from All Apps</string>
+    <string name="settings_show_recent">Show Recently Opened</string>
+    <string name="settings_sort_order">All Apps sorting</string>
+    <string name="settings_pull_down_search">Pull down to search</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_reduced_motion">Reduce motion</string>
+    <string name="settings_show_widgets">Show widget area</string>
+    <string name="settings_search_package">Match package names in search</string>
+    <string name="settings_manage_favorites">Manage favorites</string>
+    <string name="settings_manage_folders">Manage folders</string>
+    <string name="settings_hidden_apps">Hidden apps</string>
+    <string name="settings_custom_labels">Custom app names</string>
+    <string name="settings_clear_recent">Clear recent launches</string>
+    <string name="settings_export_backup">Export settings &amp; organization</string>
+    <string name="settings_import_backup">Import backup file</string>
+    <string name="settings_reset_defaults">Reset to defaults</string>
+    <string name="settings_reset_confirm_title">Reset Venos Launcher?</string>
+    <string name="settings_reset_confirm_body">This restores default appearance and behavior settings and clears favorites, folders, hidden apps, custom labels, and recent history.</string>
+    <string name="settings_privacy_title">Privacy &amp; offline guarantee</string>
+    <string name="settings_privacy_body">Venos Launcher operates 100% offline. It requests no internet, storage, location, contacts, or Usage Access permissions. Work-profile apps are not shown when unavailable via standard current-user launcher queries.</string>
+    <string name="settings_notices_title">Open-source notices</string>
+    <string name="settings_notices_body">Built with Android Jetpack (Compose, Material 3, Room, DataStore, Navigation), Kotlin Coroutines, and Moshi (Apache 2.0). Fonts: Outfit and Plus Jakarta Sans (SIL Open Font License).</string>
+    <string name="confirm">Confirm</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+</resources>
