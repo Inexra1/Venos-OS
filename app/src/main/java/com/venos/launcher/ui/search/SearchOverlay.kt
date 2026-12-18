@@ -220,6 +220,7 @@ fun SearchOverlay(
             items(
               items = results,
               key = { it.app.componentKey },
+              contentType = { "search_result" },
             ) { result ->
               val app = result.app
               val displayLabel = when (preferences.textCase) {
