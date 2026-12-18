@@ -64,6 +64,7 @@ import java.util.Locale
 fun SearchOverlay(
   query: String,
   results: List<SearchResult>,
+  resultsQuery: String = query,
   preferences: LauncherPreferences,
   appsProvider: InstalledAppsProvider,
   onQueryChange: (String) -> Unit,
@@ -73,7 +74,8 @@ fun SearchOverlay(
 ) {
   val focusRequester = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
-  var previousQueryLength by remember { mutableStateOf(0) }
+  var previousQuery by remember { mutableStateOf(query) }
+  var pendingAutoLaunchQuery by remember { mutableStateOf<String?>(null) }
 
   BackHandler {
     keyboardController?.hide()
@@ -86,15 +88,29 @@ fun SearchOverlay(
     }
   }
 
-  LaunchedEffect(query, results, preferences.autoLaunchSingleSearchResult) {
-    val grew = query.length > previousQueryLength
-    previousQueryLength = query.length
+  LaunchedEffect(query) {
+    val grew = query.length > previousQuery.length
+    previousQuery = query
+    pendingAutoLaunchQuery = if (grew && query.length >= 2) query else null
+  }
+
+  // Search results are debounced. Wait until they correspond to the current query
+  // before considering auto-launch, so an old one-result list cannot launch the
+  // wrong app while the user is still typing.
+  LaunchedEffect(
+    resultsQuery,
+    results,
+    pendingAutoLaunchQuery,
+    preferences.autoLaunchSingleSearchResult,
+  ) {
+    val pendingQuery = pendingAutoLaunchQuery
     if (preferences.autoLaunchSingleSearchResult &&
-      grew &&
-      query.length >= 2 &&
+      pendingQuery != null &&
+      resultsQuery == pendingQuery &&
       results.size == 1 &&
       results.first().matchTier.priority <= SearchMatchTier.PREFIX_LABEL.priority
     ) {
+      pendingAutoLaunchQuery = null
       keyboardController?.hide()
       onLaunchApp(results.first().app)
     }
