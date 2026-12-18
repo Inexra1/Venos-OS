@@ -102,8 +102,17 @@ class SearchAppsUseCase {
   }
 
   private fun matchesWordPrefix(label: String, query: String): Boolean {
-    val tokens = label.split(' ', '-', '_', '.')
-    return tokens.any { it.startsWith(query) }
+    // Scan separators in place instead of allocating a token list for every
+    // installed app on each debounced search update.
+    var index = 0
+    while (index < label.length) {
+      val isWordStart = index == 0 || label[index - 1] == ' ' ||
+        label[index - 1] == '-' || label[index - 1] == '_' ||
+        label[index - 1] == '.'
+      if (isWordStart && label.startsWith(query, index)) return true
+      index++
+    }
+    return false
   }
 
   private fun isFuzzySubsequence(query: String, target: String): Boolean {
