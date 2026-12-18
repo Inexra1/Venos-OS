@@ -101,38 +101,45 @@ class HomeViewModel(
     ),
   )
 
+  private data class SearchResultsState(
+    val query: String,
+    val results: List<SearchResult>,
+  )
+
   private val debouncedSearchQuery = searchQuery
     .debounce(120)
     .distinctUntilChanged()
 
-  // Search filtering only runs when the catalog, search visibility, or debounced
-  // query changes—not for every immediate text-field update.
-  private val searchResultsState: StateFlow<List<SearchResult>> = combine(
+  // Keep the query and its results in one value. This prevents a brief mismatch
+  // where the UI could pair a new debounced query with the previous result list.
+  private val searchResultsState: StateFlow<SearchResultsState> = combine(
     homeBaseState,
     searchOpen,
     debouncedSearchQuery,
   ) { base, isSearch, debouncedQuery ->
-    if (isSearch) {
-      searchUseCase.search(
-        apps = base.catalog.allApps,
-        rawQuery = debouncedQuery,
-        includeHidden = false,
-        includePackageNames = base.preferences.searchIncludePackageNames,
-      )
-    } else {
-      emptyList()
-    }
+    SearchResultsState(
+      query = debouncedQuery,
+      results = if (isSearch) {
+        searchUseCase.search(
+          apps = base.catalog.allApps,
+          rawQuery = debouncedQuery,
+          includeHidden = false,
+          includePackageNames = base.preferences.searchIncludePackageNames,
+        )
+      } else {
+        emptyList()
+      },
+    )
   }.stateIn(
     scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(5_000),
-    initialValue = emptyList(),
+    initialValue = SearchResultsState(query = "", results = emptyList()),
   )
 
   val uiState: StateFlow<HomeUiState> = combine(
     homeBaseState,
     searchOpen,
     searchQuery,
-    debouncedSearchQuery,
     searchResultsState,
     selectedAppKey,
     shortcutsForSelected,
@@ -143,13 +150,11 @@ class HomeViewModel(
     val prefs = base.preferences
     val isSearch = array[1] as Boolean
     val query = array[2] as String
-    val debouncedQuery = array[3] as String
+    val searchState = array[3] as SearchResultsState
+    val selectedKey = array[4] as String?
     @Suppress("UNCHECKED_CAST")
-    val searchResults = array[4] as List<SearchResult>
-    val selectedKey = array[5] as String?
-    @Suppress("UNCHECKED_CAST")
-    val shortcuts = array[6] as List<AppShortcutItem>
-    val folderId = array[7] as Long?
+    val shortcuts = array[5] as List<AppShortcutItem>
+    val folderId = array[6] as Long?
 
     val selectedApp = selectedKey?.let { key -> catalog.allApps.firstOrNull { it.componentKey == key } }
     val folder = folderId?.let { id -> catalog.folders.firstOrNull { it.id == id } }
@@ -168,8 +173,8 @@ class HomeViewModel(
       widgets = catalog.widgets,
       isSearchOpen = isSearch,
       searchQuery = query,
-      searchResultsQuery = debouncedQuery,
-      searchResults = searchResults,
+      searchResultsQuery = searchState.query,
+      searchResults = searchState.results,
       selectedAppForSheet = selectedApp,
       selectedAppShortcuts = if (selectedApp != null) shortcuts else emptyList(),
       openedFolder = folder,
