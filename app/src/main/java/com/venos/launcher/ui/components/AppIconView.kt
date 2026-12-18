@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +47,14 @@ fun AppIconView(
   iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
   monochrome: Boolean = false,
 ) {
+  val iconCacheRevision by appsProvider.iconCacheRevision.collectAsState()
   var bitmap by remember(componentKey) {
     mutableStateOf<ImageBitmap?>(appsProvider.getCachedIcon(componentKey))
   }
 
-  LaunchedEffect(componentKey) {
-    if (bitmap == null) {
-      bitmap = appsProvider.loadIcon(componentKey)
-    }
+  LaunchedEffect(componentKey, iconCacheRevision) {
+    val cached = appsProvider.getCachedIcon(componentKey)
+    bitmap = cached ?: appsProvider.loadIcon(componentKey)
   }
 
   val shape = shapeForIcon(iconShape, iconSize)
