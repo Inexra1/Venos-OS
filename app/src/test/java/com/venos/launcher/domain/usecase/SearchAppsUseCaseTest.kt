@@ -75,4 +75,71 @@ class SearchAppsUseCaseTest {
     val systemLabelResults = searchUseCase.search(apps, "gmail")
     assertTrue(systemLabelResults.any { it.app.packageName == "com.google.android.gm" })
   }
+  @Test
+  fun search_excludesHiddenAppsUnlessExplicitlyIncluded() {
+    val apps = listOf(
+      app("com.visible.notes", "Notes"),
+      app("com.hidden.notes", "Notes Vault", isHidden = true),
+    )
+
+    assertEquals(
+      listOf("com.visible.notes"),
+      searchUseCase.search(apps, "notes").map { it.app.packageName },
+    )
+    assertEquals(
+      listOf("com.hidden.notes", "com.visible.notes"),
+      searchUseCase.search(apps, "notes", includeHidden = true)
+        .sortedBy { it.app.packageName }
+        .map { it.app.packageName },
+    )
+  }
+
+  @Test
+  fun search_respectsPackageNameSearchPreference() {
+    val apps = listOf(app("com.example.calendar", "Planner"))
+
+    assertTrue(searchUseCase.search(apps, "calendar", includePackageNames = false).isEmpty())
+    assertEquals(
+      SearchMatchTier.PACKAGE_NAME,
+      searchUseCase.search(apps, "calendar", includePackageNames = true).single().matchTier,
+    )
+  }
+
+  @Test
+  fun search_blankQueryOrdersMostRecentlyUsedFirst() {
+    val apps = listOf(
+      app("com.example.alpha", "Alpha"),
+      app("com.example.beta", "Beta").copy(lastLaunchedAt = 20L),
+      app("com.example.gamma", "Gamma").copy(lastLaunchedAt = 10L),
+    )
+
+    assertEquals(
+      listOf("Beta", "Gamma", "Alpha"),
+      searchUseCase.search(apps, "   ").map { it.app.effectiveLabel },
+    )
+  }
+
+  @Test
+  fun search_customAliasAndOriginalLabelAreBothSearchable() {
+    val apps = listOf(
+      app("com.example.mail", "Gmail", customLabel = "Work Inbox"),
+    )
+
+    assertEquals("Work Inbox", searchUseCase.search(apps, "work inbox").single().app.effectiveLabel)
+    assertEquals("Work Inbox", searchUseCase.search(apps, "gmail").single().app.effectiveLabel)
+  }
+
+  @Test
+  fun search_prefersFavoritesWithinTheSameMatchTier() {
+    val apps = listOf(
+      app("com.example.notes", "Notes"),
+      app("com.example.notepad", "Notes Plus").copy(isFavorite = true),
+    )
+
+    assertEquals(
+      listOf("Notes Plus", "Notes"),
+      searchUseCase.search(apps, "notes").map { it.app.effectiveLabel },
+    )
+  }
+
 }
