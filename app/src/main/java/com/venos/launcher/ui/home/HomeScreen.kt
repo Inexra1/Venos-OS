@@ -737,7 +737,7 @@ private fun AllAppsPane(
       }
 
       else -> {
-        item(key = "all_apps_title") {
+        item(key = "all_apps_title", contentType = "section_title") {
           Text(
             text = stringResource(R.string.section_all_apps),
             style = MaterialTheme.typography.labelMedium,
@@ -751,7 +751,7 @@ private fun AllAppsPane(
         uiState.sections.forEach { section ->
           if (prefs.showLetterHeadings) {
             if (prefs.stickySectionHeaders) {
-              stickyHeader(key = "header_${section.letter}") {
+              stickyHeader(key = "header_${section.letter}", contentType = "section_header") {
                 SectionLetterHeader(
                   letter = section.letter,
                   count = if (prefs.showSectionCounts) section.apps.size else null,
@@ -760,7 +760,7 @@ private fun AllAppsPane(
                 )
               }
             } else {
-              item(key = "header_${section.letter}") {
+              item(key = "header_${section.letter}", contentType = "section_header") {
                 SectionLetterHeader(
                   letter = section.letter,
                   count = if (prefs.showSectionCounts) section.apps.size else null,
@@ -774,6 +774,7 @@ private fun AllAppsPane(
           items(
             items = section.apps,
             key = { it.componentKey },
+            contentType = { "app_row" },
           ) { app ->
             Column(
               modifier = Modifier.animateItem(
