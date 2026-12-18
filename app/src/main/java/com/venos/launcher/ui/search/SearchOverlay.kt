@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +75,7 @@ fun SearchOverlay(
 ) {
   val focusRequester = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
+  val resultsAreCurrent = resultsQuery == query
   var previousQuery by remember { mutableStateOf(query) }
   var pendingAutoLaunchQuery by remember { mutableStateOf<String?>(null) }
 
@@ -168,15 +170,19 @@ fun SearchOverlay(
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
           keyboardActions = KeyboardActions(
             onGo = {
-              results.firstOrNull()?.let {
-                keyboardController?.hide()
-                onLaunchApp(it.app)
+              if (resultsAreCurrent) {
+                results.firstOrNull()?.let {
+                  keyboardController?.hide()
+                  onLaunchApp(it.app)
+                }
               }
             },
             onSearch = {
-              results.firstOrNull()?.let {
-                keyboardController?.hide()
-                onLaunchApp(it.app)
+              if (resultsAreCurrent) {
+                results.firstOrNull()?.let {
+                  keyboardController?.hide()
+                  onLaunchApp(it.app)
+                }
               }
             },
           ),
@@ -187,7 +193,16 @@ fun SearchOverlay(
             .testTag("search_input"),
         )
 
-        if (results.isEmpty() && query.isNotBlank()) {
+        if (!resultsAreCurrent && query.isNotBlank()) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(top = 40.dp),
+          ) {
+            CircularProgressIndicator()
+          }
+        } else if (results.isEmpty() && query.isNotBlank()) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
