@@ -61,7 +61,12 @@ class InstalledAppsProvider(
     }
   }
 
-  private val iconCache = object : LruCache<String, ImageBitmap>(140) {}
+  // Bound cached icon memory by bytes rather than entry count. A fixed entry count
+  // can consume substantially different amounts of memory across icon dimensions.
+  private val iconCache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int =
+      value.width * value.height * 4
+  }
 
   private val _appsState = MutableStateFlow<AppsLoadState>(AppsLoadState.Loading)
   val appsState: StateFlow<AppsLoadState> = _appsState.asStateFlow()
