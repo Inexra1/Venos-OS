@@ -1,11 +1,9 @@
 package com.venos.launcher.platform.apps
 
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -20,11 +18,11 @@ import android.provider.Settings
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.content.ContextCompat
 import com.venos.launcher.domain.model.AppShortcutItem
 import com.venos.launcher.domain.model.ComponentKey
 import com.venos.launcher.domain.model.InstalledAppRaw
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +48,15 @@ class InstalledAppsProvider(
   private val currentUser: UserHandle = Process.myUserHandle()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val refreshMutex = Mutex()
+  private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
+
+  init {
+    scope.launch {
+      for (ignored in refreshRequests) {
+        refresh()
+      }
+    }
+  }
 
   private val iconCache = object : LruCache<String, ImageBitmap>(140) {}
 
@@ -57,6 +64,8 @@ class InstalledAppsProvider(
   val appsState: StateFlow<AppsLoadState> = _appsState.asStateFlow()
 
   private var registered = false
+  private var callbackRegistered = false
+  private var receiverRegistered = false
 
   private val launcherCallback = object : LauncherApps.Callback() {
     override fun onPackageRemoved(packageName: String, user: UserHandle) {
@@ -116,46 +125,68 @@ class InstalledAppsProvider(
   fun startObserving() {
     if (registered) return
     registered = true
-    try {
+
+    // LauncherApps.Callback is the preferred source and avoids receiving duplicate
+    // package-change events from both LauncherApps and package broadcasts.
+    callbackRegistered = try {
       launcherApps?.registerCallback(launcherCallback)
+      launcherApps != null
     } catch (_: SecurityException) {
-      // Fallback package receiver still monitors changes
+      false
     }
-    val filter = IntentFilter().apply {
-      addAction(Intent.ACTION_PACKAGE_ADDED)
-      addAction(Intent.ACTION_PACKAGE_REMOVED)
-      addAction(Intent.ACTION_PACKAGE_REPLACED)
-      addAction(Intent.ACTION_PACKAGE_CHANGED)
-      addDataScheme("package")
+
+    // Keep a fallback only for devices where LauncherApps callback registration fails.
+    if (!callbackRegistered) {
+      val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_PACKAGE_ADDED)
+        addAction(Intent.ACTION_PACKAGE_REMOVED)
+        addAction(Intent.ACTION_PACKAGE_REPLACED)
+        addAction(Intent.ACTION_PACKAGE_CHANGED)
+        addDataScheme("package")
+      }
+      try {
+        ContextCompat.registerReceiver(
+          appContext,
+          packageReceiver,
+          filter,
+          ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiverRegistered = true
+      } catch (_: SecurityException) {
+        receiverRegistered = false
+      }
     }
-    ContextCompat.registerReceiver(
-      appContext,
-      packageReceiver,
-      filter,
-      ContextCompat.RECEIVER_EXPORTED,
-    )
+
     refreshAsync()
   }
 
   fun stopObserving() {
     if (!registered) return
     registered = false
-    try {
-      launcherApps?.unregisterCallback(launcherCallback)
-    } catch (_: IllegalArgumentException) {
-      // Ignore if not registered
+
+    if (callbackRegistered) {
+      try {
+        launcherApps?.unregisterCallback(launcherCallback)
+      } catch (_: IllegalArgumentException) {
+        // Ignore if the callback was already unregistered.
+      }
+      callbackRegistered = false
     }
-    try {
-      appContext.unregisterReceiver(packageReceiver)
-    } catch (_: IllegalArgumentException) {
-      // Ignore if already unregistered
+
+    if (receiverRegistered) {
+      try {
+        appContext.unregisterReceiver(packageReceiver)
+      } catch (_: IllegalArgumentException) {
+        // Ignore if the receiver was already unregistered.
+      }
+      receiverRegistered = false
     }
   }
 
   fun refreshAsync() {
-    scope.launch {
-      refresh()
-    }
+    // A conflated queue keeps bursts of package events from scheduling many
+    // identical full app-list queries. At most one pending refresh is retained.
+    refreshRequests.trySend(Unit)
   }
 
   suspend fun refresh() {
