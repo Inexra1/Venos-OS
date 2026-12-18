@@ -133,12 +133,12 @@ class SearchAppsUseCaseTest {
   fun search_prefersFavoritesWithinTheSameMatchTier() {
     val apps = listOf(
       app("com.example.notes", "Notes"),
-      app("com.example.notepad", "Notes Plus").copy(isFavorite = true),
+      app("com.example.notesplus", "Notes").copy(isFavorite = true),
     )
 
     assertEquals(
-      listOf("Notes Plus", "Notes"),
-      searchUseCase.search(apps, "notes").map { it.app.effectiveLabel },
+      listOf("com.example.notesplus", "com.example.notes"),
+      searchUseCase.search(apps, "notes").map { it.app.packageName },
     )
   }
 
