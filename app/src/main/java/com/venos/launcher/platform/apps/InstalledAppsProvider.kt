@@ -33,7 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 sealed class AppsLoadState {
@@ -52,6 +54,9 @@ class InstalledAppsProvider(
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val refreshMutex = Mutex()
   private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
+  // Avoid flooding PackageManager/LauncherApps with parallel icon requests while
+  // the first screenful of app rows is composed.
+  private val iconLoadSemaphore = Semaphore(permits = 3)
 
   init {
     scope.launch {
@@ -271,11 +276,16 @@ class InstalledAppsProvider(
     iconCache.get(componentKey)?.let { return it }
     val parsed = ComponentKey.parse(componentKey) ?: return null
     return withContext(Dispatchers.IO) {
-      iconCache.get(componentKey)?.let { return@withContext it }
-      val drawable = loadDrawableForComponent(parsed.toComponentName()) ?: return@withContext null
-      val bitmap = drawableToImageBitmap(drawable) ?: return@withContext null
-      iconCache.put(componentKey, bitmap)
-      bitmap
+      iconLoadSemaphore.withPermit {
+        iconCache.get(componentKey) ?: run {
+          val drawable = loadDrawableForComponent(parsed.toComponentName())
+          if (drawable == null) {
+            null
+          } else {
+            drawableToImageBitmap(drawable)?.also { iconCache.put(componentKey, it) }
+          }
+        }
+      }
     }
   }
 
