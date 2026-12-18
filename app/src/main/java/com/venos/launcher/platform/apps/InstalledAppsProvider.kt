@@ -1,9 +1,11 @@
 package com.venos.launcher.platform.apps
 
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
@@ -18,6 +20,7 @@ import android.provider.Settings
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.ContextCompat
 import com.venos.launcher.domain.model.AppShortcutItem
 import com.venos.launcher.domain.model.ComponentKey
 import com.venos.launcher.domain.model.InstalledAppRaw
