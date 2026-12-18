@@ -75,6 +75,8 @@ class InstalledAppsProvider(
 
   private val _appsState = MutableStateFlow<AppsLoadState>(AppsLoadState.Loading)
   val appsState: StateFlow<AppsLoadState> = _appsState.asStateFlow()
+  private val _iconCacheRevision = MutableStateFlow(0L)
+  val iconCacheRevision: StateFlow<Long> = _iconCacheRevision.asStateFlow()
 
   private var registered = false
   private var callbackRegistered = false
@@ -332,10 +334,15 @@ class InstalledAppsProvider(
   private fun evictPackageIcons(packageName: String) {
     val prefix = "$packageName/"
     val snapshot = iconCache.snapshot().keys
+    var removedAny = false
     for (key in snapshot) {
       if (key.startsWith(prefix)) {
         iconCache.remove(key)
+        removedAny = true
       }
+    }
+    if (removedAny) {
+      _iconCacheRevision.value += 1L
     }
   }
 
