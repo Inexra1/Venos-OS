@@ -130,6 +130,24 @@ class SearchAppsUseCaseTest {
   }
 
   @Test
+  fun search_matchesWordPrefixesAcrossSupportedSeparators() {
+    val apps = listOf(
+      app("com.example.photo", "Photo-Editor"),
+      app("com.example.audio", "Audio_Player"),
+      app("com.example.google", "Google.Photos"),
+      app("com.example.graph", "Graphite"),
+    )
+
+    assertEquals("Photo-Editor", searchUseCase.search(apps, "ed").single().app.effectiveLabel)
+    assertEquals("Audio_Player", searchUseCase.search(apps, "pl").single().app.effectiveLabel)
+    assertEquals("Google.Photos", searchUseCase.search(apps, "ph").first().app.effectiveLabel)
+    assertEquals(
+      SearchMatchTier.SUBSTRING_LABEL,
+      searchUseCase.search(apps, "ph").first { it.app.effectiveLabel == "Graphite" }.matchTier,
+    )
+  }
+
+  @Test
   fun search_prefersFavoritesWithinTheSameMatchTier() {
     val apps = listOf(
       app("com.example.notes", "Notes"),
