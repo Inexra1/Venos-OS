@@ -508,6 +508,7 @@ fun HomeScreen(
     SearchOverlay(
       query = uiState.searchQuery,
       results = uiState.searchResults,
+      resultsQuery = uiState.searchResultsQuery,
       preferences = prefs,
       appsProvider = appsProvider,
       onQueryChange = onSearchQueryChange,
