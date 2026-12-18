@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -71,6 +73,7 @@ class HomeViewModel(
     selectedAppKey,
     shortcutsForSelected,
     openedFolderId,
+    searchQuery.debounce(120).distinctUntilChanged(),
   ) { array ->
     val catalog = array[0] as HomeCatalogState
     val prefs = array[1] as LauncherPreferences
@@ -80,6 +83,7 @@ class HomeViewModel(
     @Suppress("UNCHECKED_CAST")
     val shortcuts = array[5] as List<AppShortcutItem>
     val folderId = array[6] as Long?
+    val debouncedQuery = array[7] as String
 
     val sections = sortingUseCase.buildSections(
       apps = catalog.allApps,
@@ -90,7 +94,7 @@ class HomeViewModel(
     val searchResults = if (isSearch) {
       searchUseCase.search(
         apps = catalog.allApps,
-        rawQuery = query,
+        rawQuery = debouncedQuery,
         includeHidden = false,
         includePackageNames = prefs.searchIncludePackageNames,
       )
