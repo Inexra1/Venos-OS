@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -75,20 +76,45 @@ class HomeViewModel(
     val indexLetters: List<String>,
   )
 
-  private val homeBaseState: StateFlow<HomeBaseState> = combine(
+  private data class HomeSectionState(
+    val catalog: HomeCatalogState,
+    val sections: List<AppSection>,
+    val indexLetters: List<String>,
+  )
+
+  // Sorting depends on only two preferences. Keep this projection distinct so
+  // theme, clock, spacing, and other UI-only changes do not regroup the app list.
+  private val sectionConfigFlow = repository.preferencesFlow
+    .map { prefs ->
+      prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection to prefs.appSortOption
+    }
+    .distinctUntilChanged()
+
+  private val homeSectionsState = combine(
     repository.homeCatalogFlow,
-    repository.preferencesFlow,
-  ) { catalog, prefs ->
+    sectionConfigFlow,
+  ) { catalog, sectionConfig ->
     val sections = sortingUseCase.buildSections(
       apps = catalog.allApps,
-      hideFavorites = prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection,
-      sortOption = prefs.appSortOption,
+      hideFavorites = sectionConfig.first,
+      sortOption = sectionConfig.second,
     )
-    HomeBaseState(
+    HomeSectionState(
       catalog = catalog,
-      preferences = prefs,
       sections = sections,
       indexLetters = sortingUseCase.extractIndexLetters(sections),
+    )
+  }
+
+  private val homeBaseState: StateFlow<HomeBaseState> = combine(
+    homeSectionsState,
+    repository.preferencesFlow,
+  ) { sectionState, prefs ->
+    HomeBaseState(
+      catalog = sectionState.catalog,
+      preferences = prefs,
+      sections = sectionState.sections,
+      indexLetters = sectionState.indexLetters,
     )
   }.stateIn(
     scope = viewModelScope,
