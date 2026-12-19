@@ -204,8 +204,10 @@ private fun VenosNavHost(
       scope.launch {
         try {
           val json = settingsViewModel.exportBackupJson()
-          activity.contentResolver.openOutputStream(uri)?.use { stream ->
-            stream.write(json.toByteArray(Charsets.UTF_8))
+          val output = activity.contentResolver.openOutputStream(uri)
+            ?: throw java.io.IOException("Could not open the selected backup destination.")
+          output.bufferedWriter(Charsets.UTF_8).use { writer ->
+            writer.write(json)
           }
           settingsSnackbar.showSnackbar("Backup exported.")
         } catch (e: Exception) {
@@ -221,9 +223,11 @@ private fun VenosNavHost(
     if (uri != null) {
       scope.launch {
         try {
-          val content = activity.contentResolver.openInputStream(uri)?.use { stream ->
-            stream.bufferedReader(Charsets.UTF_8).readText()
-          }.orEmpty()
+          val input = activity.contentResolver.openInputStream(uri)
+            ?: throw java.io.IOException("Could not open the selected backup file.")
+          val content = input.use { stream ->
+            com.venos.launcher.util.readBackupJson(stream)
+          }
           settingsViewModel.importBackupJson(content)
         } catch (e: Exception) {
           settingsSnackbar.showSnackbar("Could not read file: ${e.localizedMessage ?: "unknown error"}")
