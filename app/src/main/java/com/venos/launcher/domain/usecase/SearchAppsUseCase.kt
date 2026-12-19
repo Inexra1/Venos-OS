@@ -68,27 +68,17 @@ class SearchAppsUseCase {
     normalizedQuery: String,
     includePackageNames: Boolean,
   ): SearchMatchTier? {
-    val labelCandidates = buildList {
-      add(normalize(app.effectiveLabel))
-      val sys = normalize(app.systemLabel)
-      if (sys != first()) add(sys)
+    // Evaluate the effective label and original system label directly. Building
+    // a temporary list for every installed app on each query creates avoidable
+    // short-lived allocations while the user types.
+    val effectiveTier = evaluateLabel(app.effectiveLabel, normalizedQuery)
+    val systemTier = if (app.systemLabel == app.effectiveLabel) {
+      null
+    } else {
+      evaluateLabel(app.systemLabel, normalizedQuery)
     }
-
-    var bestTier: SearchMatchTier? = null
-    for (candidate in labelCandidates) {
-      val tier = when {
-        candidate == normalizedQuery -> SearchMatchTier.EXACT_LABEL
-        candidate.startsWith(normalizedQuery) -> SearchMatchTier.PREFIX_LABEL
-        matchesWordPrefix(candidate, normalizedQuery) -> SearchMatchTier.WORD_PREFIX_LABEL
-        candidate.contains(normalizedQuery) -> SearchMatchTier.SUBSTRING_LABEL
-        normalizedQuery.length >= 2 && isFuzzySubsequence(normalizedQuery, candidate) ->
-          SearchMatchTier.FUZZY_LABEL
-        else -> null
-      }
-      if (tier != null && (bestTier == null || tier.priority < bestTier.priority)) {
-        bestTier = tier
-      }
-    }
+    val bestTier = listOfNotNull(effectiveTier, systemTier)
+      .minByOrNull { it.priority }
 
     if (bestTier != null) return bestTier
 
@@ -99,6 +89,18 @@ class SearchAppsUseCase {
       }
     }
     return null
+  }
+
+  private fun evaluateLabel(rawLabel: String, query: String): SearchMatchTier? {
+    val candidate = normalize(rawLabel)
+    return when {
+      candidate == query -> SearchMatchTier.EXACT_LABEL
+      candidate.startsWith(query) -> SearchMatchTier.PREFIX_LABEL
+      matchesWordPrefix(candidate, query) -> SearchMatchTier.WORD_PREFIX_LABEL
+      candidate.contains(query) -> SearchMatchTier.SUBSTRING_LABEL
+      query.length >= 2 && isFuzzySubsequence(query, candidate) -> SearchMatchTier.FUZZY_LABEL
+      else -> null
+    }
   }
 
   private fun matchesWordPrefix(label: String, query: String): Boolean {
