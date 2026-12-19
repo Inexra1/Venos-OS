@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -30,6 +31,16 @@ data class SettingsUiState(
   val widgets: List<LauncherWidgetItem> = emptyList(),
 )
 
+private data class SettingsCatalogState(
+  val favorites: List<AppEntry>,
+  val folders: List<LauncherFolder>,
+  val hiddenApps: List<AppEntry>,
+  val customLabeledApps: List<AppEntry>,
+  val allVisibleApps: List<AppEntry>,
+  val recentCount: Int,
+  val widgets: List<LauncherWidgetItem>,
+)
+
 class SettingsViewModel(
   private val repository: LauncherRepository,
 ) : ViewModel() {
@@ -37,18 +48,36 @@ class SettingsViewModel(
   private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val messages: SharedFlow<String> = _messages.asSharedFlow()
 
-  val uiState: StateFlow<SettingsUiState> = combine(
-    repository.preferencesFlow,
-    repository.homeCatalogFlow,
-  ) { prefs: LauncherPreferences, catalog: HomeCatalogState ->
-    SettingsUiState(
-      preferences = prefs,
+  // Catalog-derived lists are stable across preference-only updates. Build the
+  // visible-app projection only when the installed/organized catalog changes.
+  private val catalogState = repository.homeCatalogFlow.map { catalog ->
+    SettingsCatalogState(
       favorites = catalog.favoriteApps,
       folders = catalog.folders,
       hiddenApps = catalog.hiddenApps,
       customLabeledApps = catalog.customLabeledApps,
-      allVisibleApps = catalog.allApps.filter { !it.isHidden }.sortedBy { it.effectiveLabel.lowercase() },
+      allVisibleApps = catalog.allApps
+        .asSequence()
+        .filterNot { it.isHidden }
+        .sortedBy { it.effectiveLabel.lowercase() }
+        .toList(),
       recentCount = catalog.recentApps.size,
+      widgets = catalog.widgets,
+    )
+  }
+
+  val uiState: StateFlow<SettingsUiState> = combine(
+    repository.preferencesFlow,
+    catalogState,
+  ) { prefs, catalog ->
+    SettingsUiState(
+      preferences = prefs,
+      favorites = catalog.favorites,
+      folders = catalog.folders,
+      hiddenApps = catalog.hiddenApps,
+      customLabeledApps = catalog.customLabeledApps,
+      allVisibleApps = catalog.allVisibleApps,
+      recentCount = catalog.recentCount,
       widgets = catalog.widgets,
     )
   }.stateIn(
