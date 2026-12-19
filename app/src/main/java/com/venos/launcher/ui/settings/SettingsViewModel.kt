@@ -3,7 +3,6 @@ package com.venos.launcher.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.venos.launcher.data.repository.HomeCatalogState
 import com.venos.launcher.data.repository.LauncherRepository
 import com.venos.launcher.domain.model.AppEntry
 import com.venos.launcher.domain.model.LauncherFolder
