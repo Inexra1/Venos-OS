@@ -76,6 +76,38 @@ class SearchAppsUseCaseTest {
     assertTrue(systemLabelResults.any { it.app.packageName == "com.google.android.gm" })
   }
   @Test
+  fun search_preparedIndexMatchesListBasedSearchAcrossQueries() {
+    val apps = listOf(
+      app("com.example.mail", "Gmail", customLabel = "Work Inbox"),
+      app("com.example.cafe", "Café Notes"),
+      app("com.example.hidden", "Hidden Notes", isHidden = true),
+      app("com.example.calendar", "Planner"),
+    )
+    val index = searchUseCase.index(apps)
+
+    listOf("work", "gmail", "cafe", "notes", "calendar", "", "  ").forEach { query ->
+      assertEquals(
+        searchUseCase.search(apps, query, includePackageNames = true),
+        searchUseCase.search(index, query, includePackageNames = true),
+      )
+    }
+  }
+
+  @Test
+  fun search_preparedIndexReflectsTheCatalogSnapshot() {
+    val original = app("com.example.mail", "Gmail")
+    val originalIndex = searchUseCase.index(listOf(original))
+    val renamed = original.copy(
+      customLabel = "Inbox",
+      effectiveLabel = "Inbox",
+    )
+    val updatedIndex = searchUseCase.index(listOf(renamed))
+
+    assertEquals("Gmail", searchUseCase.search(originalIndex, "gmail").single().app.effectiveLabel)
+    assertEquals("Inbox", searchUseCase.search(updatedIndex, "inbox").single().app.effectiveLabel)
+  }
+
+  @Test
   fun search_excludesHiddenAppsUnlessExplicitlyIncluded() {
     val apps = listOf(
       app("com.visible.notes", "Notes"),
