@@ -86,7 +86,9 @@ class MainActivity : ComponentActivity() {
             Lifecycle.Event.ON_START -> container.widgetHost.startListening()
             Lifecycle.Event.ON_STOP -> container.widgetHost.stopListening()
             Lifecycle.Event.ON_RESUME -> {
-              homeViewModel.refreshApps()
+              // InstalledAppsProvider observes package changes for the process
+              // lifetime. Avoid rescanning every installed app whenever the
+              // launcher resumes (for example, after returning from another app).
               homeViewModel.setDefaultLauncherStatus(
                 DefaultLauncherHelper.isDefaultLauncher(this@MainActivity)
               )
