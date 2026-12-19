@@ -80,6 +80,7 @@ class HomeViewModel(
     val catalog: HomeCatalogState,
     val sections: List<AppSection>,
     val indexLetters: List<String>,
+    val visibleAppsCount: Int,
   )
 
   // Sorting depends on only two preferences. Keep this projection distinct so
@@ -103,6 +104,7 @@ class HomeViewModel(
       catalog = catalog,
       sections = sections,
       indexLetters = sortingUseCase.extractIndexLetters(sections),
+      visibleAppsCount = sections.sumOf { it.apps.size },
     )
   }
 
@@ -124,6 +126,7 @@ class HomeViewModel(
       preferences = LauncherPreferences(),
       sections = emptyList(),
       indexLetters = emptyList(),
+      visibleAppsCount = 0,
     ),
   )
 
@@ -195,7 +198,7 @@ class HomeViewModel(
       folders = catalog.folders,
       sections = base.sections,
       indexLetters = base.indexLetters,
-      allVisibleAppsCount = base.sections.sumOf { it.apps.size },
+      allVisibleAppsCount = base.visibleAppsCount,
       widgets = catalog.widgets,
       isSearchOpen = isSearch,
       searchQuery = query,
