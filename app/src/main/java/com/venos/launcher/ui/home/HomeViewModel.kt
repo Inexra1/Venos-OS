@@ -13,6 +13,7 @@ import com.venos.launcher.domain.model.LauncherPreferences
 import com.venos.launcher.domain.model.LauncherWidgetItem
 import com.venos.launcher.domain.usecase.AppSortingAndGroupingUseCase
 import com.venos.launcher.domain.usecase.SearchAppsUseCase
+import com.venos.launcher.domain.usecase.SearchIndex
 import com.venos.launcher.domain.usecase.SearchResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,6 +76,7 @@ class HomeViewModel(
     val sections: List<AppSection>,
     val indexLetters: List<String>,
     val visibleAppsCount: Int,
+    val searchIndex: SearchIndex,
   )
 
   private data class HomeSectionState(
@@ -82,6 +84,7 @@ class HomeViewModel(
     val sections: List<AppSection>,
     val indexLetters: List<String>,
     val visibleAppsCount: Int,
+    val searchIndex: SearchIndex,
   )
 
   // Sorting depends on only two preferences. Keep this projection distinct so
@@ -106,6 +109,7 @@ class HomeViewModel(
       sections = sections,
       indexLetters = sortingUseCase.extractIndexLetters(sections),
       visibleAppsCount = sections.sumOf { it.apps.size },
+      searchIndex = searchUseCase.index(catalog.allApps),
     )
   }
 
@@ -119,6 +123,7 @@ class HomeViewModel(
       sections = sectionState.sections,
       indexLetters = sectionState.indexLetters,
       visibleAppsCount = sectionState.visibleAppsCount,
+      searchIndex = sectionState.searchIndex,
     )
   }.stateIn(
     scope = viewModelScope,
@@ -129,6 +134,7 @@ class HomeViewModel(
       sections = emptyList(),
       indexLetters = emptyList(),
       visibleAppsCount = 0,
+      searchIndex = searchUseCase.index(emptyList()),
     ),
   )
 
@@ -152,7 +158,7 @@ class HomeViewModel(
       query = debouncedQuery,
       results = if (isSearch) {
         searchUseCase.search(
-          apps = base.catalog.allApps,
+          index = base.searchIndex,
           rawQuery = debouncedQuery,
           includeHidden = false,
           includePackageNames = base.preferences.searchIncludePackageNames,
