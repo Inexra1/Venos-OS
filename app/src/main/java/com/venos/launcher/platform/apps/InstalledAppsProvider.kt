@@ -24,7 +24,9 @@ import androidx.core.content.ContextCompat
 import com.venos.launcher.domain.model.AppShortcutItem
 import com.venos.launcher.domain.model.ComponentKey
 import com.venos.launcher.domain.model.InstalledAppRaw
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +34,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 sealed class AppsLoadState {
@@ -50,13 +54,38 @@ class InstalledAppsProvider(
   private val currentUser: UserHandle = Process.myUserHandle()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val refreshMutex = Mutex()
+  private val refreshRequests = Channel<Unit>(Channel.CONFLATED)
+  // Avoid flooding PackageManager/LauncherApps with parallel icon requests while
+  // the first screenful of app rows is composed.
+  private val iconLoadSemaphore = Semaphore(permits = 3)
 
-  private val iconCache = object : LruCache<String, ImageBitmap>(140) {}
+  init {
+    scope.launch {
+      for (ignored in refreshRequests) {
+        refresh()
+      }
+    }
+  }
+
+  // Bound cached icon memory by bytes rather than entry count. A fixed entry count
+  // can consume substantially different amounts of memory across icon dimensions.
+  private val iconCacheLock = Any()
+  // Package-scoped generations avoid discarding an unrelated app icon load when
+  // another package is installed, removed, or updated.
+  private val packageIconRevisions = mutableMapOf<String, Long>()
+  private val iconCache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: ImageBitmap): Int =
+      value.width * value.height * 4
+  }
 
   private val _appsState = MutableStateFlow<AppsLoadState>(AppsLoadState.Loading)
   val appsState: StateFlow<AppsLoadState> = _appsState.asStateFlow()
+  private val _iconCacheRevision = MutableStateFlow(0L)
+  val iconCacheRevision: StateFlow<Long> = _iconCacheRevision.asStateFlow()
 
   private var registered = false
+  private var callbackRegistered = false
+  private var receiverRegistered = false
 
   private val launcherCallback = object : LauncherApps.Callback() {
     override fun onPackageRemoved(packageName: String, user: UserHandle) {
@@ -116,46 +145,68 @@ class InstalledAppsProvider(
   fun startObserving() {
     if (registered) return
     registered = true
-    try {
+
+    // LauncherApps.Callback is the preferred source and avoids receiving duplicate
+    // package-change events from both LauncherApps and package broadcasts.
+    callbackRegistered = try {
       launcherApps?.registerCallback(launcherCallback)
+      launcherApps != null
     } catch (_: SecurityException) {
-      // Fallback package receiver still monitors changes
+      false
     }
-    val filter = IntentFilter().apply {
-      addAction(Intent.ACTION_PACKAGE_ADDED)
-      addAction(Intent.ACTION_PACKAGE_REMOVED)
-      addAction(Intent.ACTION_PACKAGE_REPLACED)
-      addAction(Intent.ACTION_PACKAGE_CHANGED)
-      addDataScheme("package")
+
+    // Keep a fallback only for devices where LauncherApps callback registration fails.
+    if (!callbackRegistered) {
+      val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_PACKAGE_ADDED)
+        addAction(Intent.ACTION_PACKAGE_REMOVED)
+        addAction(Intent.ACTION_PACKAGE_REPLACED)
+        addAction(Intent.ACTION_PACKAGE_CHANGED)
+        addDataScheme("package")
+      }
+      try {
+        ContextCompat.registerReceiver(
+          appContext,
+          packageReceiver,
+          filter,
+          ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        receiverRegistered = true
+      } catch (_: SecurityException) {
+        receiverRegistered = false
+      }
     }
-    ContextCompat.registerReceiver(
-      appContext,
-      packageReceiver,
-      filter,
-      ContextCompat.RECEIVER_EXPORTED,
-    )
+
     refreshAsync()
   }
 
   fun stopObserving() {
     if (!registered) return
     registered = false
-    try {
-      launcherApps?.unregisterCallback(launcherCallback)
-    } catch (_: IllegalArgumentException) {
-      // Ignore if not registered
+
+    if (callbackRegistered) {
+      try {
+        launcherApps?.unregisterCallback(launcherCallback)
+      } catch (_: IllegalArgumentException) {
+        // Ignore if the callback was already unregistered.
+      }
+      callbackRegistered = false
     }
-    try {
-      appContext.unregisterReceiver(packageReceiver)
-    } catch (_: IllegalArgumentException) {
-      // Ignore if already unregistered
+
+    if (receiverRegistered) {
+      try {
+        appContext.unregisterReceiver(packageReceiver)
+      } catch (_: IllegalArgumentException) {
+        // Ignore if the receiver was already unregistered.
+      }
+      receiverRegistered = false
     }
   }
 
   fun refreshAsync() {
-    scope.launch {
-      refresh()
-    }
+    // A conflated queue keeps bursts of package events from scheduling many
+    // identical full app-list queries. At most one pending refresh is retained.
+    refreshRequests.trySend(Unit)
   }
 
   suspend fun refresh() {
@@ -164,6 +215,9 @@ class InstalledAppsProvider(
         try {
           val discovered = queryLaunchableApps()
           _appsState.value = AppsLoadState.Loaded(discovered)
+        } catch (e: CancellationException) {
+          // Preserve structured cancellation when the owning coroutine is stopped.
+          throw e
         } catch (e: Exception) {
           _appsState.value = AppsLoadState.Error(
             e.localizedMessage ?: "Unable to query installed applications."
@@ -226,17 +280,38 @@ class InstalledAppsProvider(
     return results.values.toList()
   }
 
-  fun getCachedIcon(componentKey: String): ImageBitmap? = iconCache.get(componentKey)
+  fun getCachedIcon(componentKey: String): ImageBitmap? =
+    synchronized(iconCacheLock) { iconCache.get(componentKey) }
 
   suspend fun loadIcon(componentKey: String): ImageBitmap? {
-    iconCache.get(componentKey)?.let { return it }
+    getCachedIcon(componentKey)?.let { return it }
     val parsed = ComponentKey.parse(componentKey) ?: return null
     return withContext(Dispatchers.IO) {
-      iconCache.get(componentKey)?.let { return@withContext it }
-      val drawable = loadDrawableForComponent(parsed.toComponentName()) ?: return@withContext null
-      val bitmap = drawableToImageBitmap(drawable) ?: return@withContext null
-      iconCache.put(componentKey, bitmap)
-      bitmap
+      iconLoadSemaphore.withPermit {
+        getCachedIcon(componentKey) ?: run {
+          // If the package changes while its icon is being loaded, discard that
+          // result and query again. Merely skipping the cache write is not enough:
+          // the stale bitmap must not be returned to the currently visible row.
+          while (true) {
+            val packageRevisionAtLoadStart = synchronized(iconCacheLock) {
+              packageIconRevisions[parsed.packageName] ?: 0L
+            }
+            val drawable = loadDrawableForComponent(parsed.toComponentName())
+            val bitmap = drawable?.let(::drawableToImageBitmap) ?: return@run null
+            val accepted = synchronized(iconCacheLock) {
+              if ((packageIconRevisions[parsed.packageName] ?: 0L) == packageRevisionAtLoadStart) {
+                iconCache.put(componentKey, bitmap)
+                true
+              } else {
+                false
+              }
+            }
+            if (accepted) return@run bitmap
+          }
+          @Suppress("UNREACHABLE_CODE")
+          null
+        }
+      }
     }
   }
 
@@ -281,12 +356,18 @@ class InstalledAppsProvider(
   }
 
   private fun evictPackageIcons(packageName: String) {
-    val prefix = "$packageName/"
-    val snapshot = iconCache.snapshot().keys
-    for (key in snapshot) {
-      if (key.startsWith(prefix)) {
-        iconCache.remove(key)
+    synchronized(iconCacheLock) {
+      val prefix = "$packageName/"
+      packageIconRevisions[packageName] = (packageIconRevisions[packageName] ?: 0L) + 1L
+      val snapshot = iconCache.snapshot().keys
+      for (key in snapshot) {
+        if (key.startsWith(prefix)) {
+          iconCache.remove(key)
+        }
       }
+      // Advance even when no entry is cached: an icon load for this package may
+      // currently be in flight and must not repopulate the cache with stale data.
+      _iconCacheRevision.value += 1L
     }
   }
 

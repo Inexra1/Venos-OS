@@ -103,6 +103,9 @@ interface LauncherDao {
   @Query("SELECT * FROM folder_apps WHERE folderId = :folderId ORDER BY position ASC")
   suspend fun getAppsInFolderOnce(folderId: Long): List<FolderAppEntity>
 
+  @Query("SELECT * FROM folder_apps ORDER BY folderId ASC, position ASC")
+  suspend fun getFolderAppsOnce(): List<FolderAppEntity>
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun upsertFolderApp(entity: FolderAppEntity)
 

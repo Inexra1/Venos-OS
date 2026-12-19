@@ -306,13 +306,18 @@ fun HomeScreen(
         },
     ) {
       val isWide = maxWidth >= 760.dp
+      // The alphabet index only depends on list structure and the sections
+      // inserted before it. Avoid rebuilding this map for theme, typography,
+      // icon, or other preferences that cannot change item positions.
       val sectionStartIndices = remember(
         uiState.sections,
-        uiState.preferences,
-        uiState.favoriteApps,
-        uiState.folders,
-        uiState.recentApps,
-        uiState.widgets,
+        isWide,
+        prefs.showWidgetsSection,
+        uiState.widgets.isNotEmpty(),
+        prefs.showFavoritesSection,
+        prefs.showRecentApps,
+        uiState.recentApps.isNotEmpty(),
+        prefs.showLetterHeadings,
       ) {
         computeSectionIndices(uiState, isWide)
       }
@@ -508,6 +513,7 @@ fun HomeScreen(
     SearchOverlay(
       query = uiState.searchQuery,
       results = uiState.searchResults,
+      resultsQuery = uiState.searchResultsQuery,
       preferences = prefs,
       appsProvider = appsProvider,
       onQueryChange = onSearchQueryChange,
@@ -736,7 +742,7 @@ private fun AllAppsPane(
       }
 
       else -> {
-        item(key = "all_apps_title") {
+        item(key = "all_apps_title", contentType = "section_title") {
           Text(
             text = stringResource(R.string.section_all_apps),
             style = MaterialTheme.typography.labelMedium,
@@ -750,7 +756,7 @@ private fun AllAppsPane(
         uiState.sections.forEach { section ->
           if (prefs.showLetterHeadings) {
             if (prefs.stickySectionHeaders) {
-              stickyHeader(key = "header_${section.letter}") {
+              stickyHeader(key = "header_${section.letter}", contentType = "section_header") {
                 SectionLetterHeader(
                   letter = section.letter,
                   count = if (prefs.showSectionCounts) section.apps.size else null,
@@ -759,7 +765,7 @@ private fun AllAppsPane(
                 )
               }
             } else {
-              item(key = "header_${section.letter}") {
+              item(key = "header_${section.letter}", contentType = "section_header") {
                 SectionLetterHeader(
                   letter = section.letter,
                   count = if (prefs.showSectionCounts) section.apps.size else null,
@@ -773,6 +779,7 @@ private fun AllAppsPane(
           items(
             items = section.apps,
             key = { it.componentKey },
+            contentType = { "app_row" },
           ) { app ->
             Column(
               modifier = Modifier.animateItem(

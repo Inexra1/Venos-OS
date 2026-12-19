@@ -50,6 +50,24 @@ class LauncherDaoTest {
   }
 
   @Test
+  fun folderMembership_bulkReadOrdersMembersByFolderAndPosition() = runBlocking {
+    val firstFolder = dao.createFolder("First", listOf("com.a/A", "com.b/B"))
+    val secondFolder = dao.createFolder("Second", listOf("com.c/C"))
+    dao.addAppToFolder(firstFolder, "com.d/D")
+
+    val memberships = dao.getFolderAppsOnce()
+    assertEquals(
+      listOf(
+        firstFolder to "com.a/A",
+        firstFolder to "com.b/B",
+        firstFolder to "com.d/D",
+        secondFolder to "com.c/C",
+      ),
+      memberships.map { it.folderId to it.componentKey },
+    )
+  }
+
+  @Test
   fun folderMembership_createsAddsRemovesAndCascadesOnDelete() = runBlocking {
     val folderId = dao.createFolder("Daily", listOf("com.a/A"))
     dao.addAppToFolder(folderId, "com.b/B")

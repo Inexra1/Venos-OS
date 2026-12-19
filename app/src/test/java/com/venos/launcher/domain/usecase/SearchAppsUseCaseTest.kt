@@ -75,4 +75,142 @@ class SearchAppsUseCaseTest {
     val systemLabelResults = searchUseCase.search(apps, "gmail")
     assertTrue(systemLabelResults.any { it.app.packageName == "com.google.android.gm" })
   }
+  @Test
+  fun search_excludesHiddenAppsUnlessExplicitlyIncluded() {
+    val apps = listOf(
+      app("com.visible.notes", "Notes"),
+      app("com.hidden.notes", "Notes Vault", isHidden = true),
+    )
+
+    assertEquals(
+      listOf("com.visible.notes"),
+      searchUseCase.search(apps, "notes").map { it.app.packageName },
+    )
+    assertEquals(
+      listOf("com.hidden.notes", "com.visible.notes"),
+      searchUseCase.search(apps, "notes", includeHidden = true)
+        .sortedBy { it.app.packageName }
+        .map { it.app.packageName },
+    )
+  }
+
+  @Test
+  fun search_respectsPackageNameSearchPreference() {
+    val apps = listOf(app("com.example.calendar", "Planner"))
+
+    assertTrue(searchUseCase.search(apps, "calendar", includePackageNames = false).isEmpty())
+    assertEquals(
+      SearchMatchTier.PACKAGE_NAME,
+      searchUseCase.search(apps, "calendar", includePackageNames = true).single().matchTier,
+    )
+  }
+
+  @Test
+  fun search_blankQueryOrdersMostRecentlyUsedFirst() {
+    val apps = listOf(
+      app("com.example.alpha", "Alpha"),
+      app("com.example.beta", "Beta").copy(lastLaunchedAt = 20L),
+      app("com.example.gamma", "Gamma").copy(lastLaunchedAt = 10L),
+    )
+
+    assertEquals(
+      listOf("Beta", "Gamma", "Alpha"),
+      searchUseCase.search(apps, "   ").map { it.app.effectiveLabel },
+    )
+  }
+
+  @Test
+  fun search_customAliasAndOriginalLabelAreBothSearchable() {
+    val apps = listOf(
+      app("com.example.mail", "Gmail", customLabel = "Work Inbox"),
+    )
+
+    assertEquals("Work Inbox", searchUseCase.search(apps, "work inbox").single().app.effectiveLabel)
+    assertEquals("Work Inbox", searchUseCase.search(apps, "gmail").single().app.effectiveLabel)
+  }
+
+  @Test
+  fun search_matchesWordPrefixesAcrossSupportedSeparators() {
+    val apps = listOf(
+      app("com.example.photo", "Photo-Editor"),
+      app("com.example.audio", "Audio_Player"),
+      app("com.example.google", "Google.Photos"),
+      app("com.example.graph", "Graphite"),
+    )
+
+    assertEquals("Photo-Editor", searchUseCase.search(apps, "ed", includePackageNames = false).single().app.effectiveLabel)
+    assertEquals("Audio_Player", searchUseCase.search(apps, "pl", includePackageNames = false).single().app.effectiveLabel)
+    val phResults = searchUseCase.search(apps, "ph", includePackageNames = false)
+    assertEquals(
+      SearchMatchTier.PREFIX_LABEL,
+      phResults.first { it.app.effectiveLabel == "Photo-Editor" }.matchTier,
+    )
+    assertEquals(
+      SearchMatchTier.WORD_PREFIX_LABEL,
+      phResults.first { it.app.effectiveLabel == "Google.Photos" }.matchTier,
+    )
+    assertEquals(
+      SearchMatchTier.SUBSTRING_LABEL,
+      phResults.first { it.app.effectiveLabel == "Graphite" }.matchTier,
+    )
+  }
+
+  @Test
+  fun search_matchesAccentedLabelsUsingNormalizedQuery() {
+    val apps = listOf(
+      app("com.example.cafe", "Café Notes"),
+      app("com.example.other", "Other"),
+    )
+
+    val results = searchUseCase.search(apps, "cafe", includePackageNames = false)
+
+    assertEquals(listOf("com.example.cafe"), results.map { it.app.packageName })
+    assertEquals(SearchMatchTier.PREFIX_LABEL, results.single().matchTier)
+  }
+
+  @Test
+  fun search_blankQueryStillExcludesHiddenApps() {
+    val apps = listOf(
+      app("com.example.visible", "Visible"),
+      app("com.example.hidden", "Hidden", isHidden = true),
+    )
+
+    assertEquals(
+      listOf("Visible"),
+      searchUseCase.search(apps, "  ").map { it.app.effectiveLabel },
+    )
+    assertEquals(
+      listOf("Hidden", "Visible"),
+      searchUseCase.search(apps, "  ", includeHidden = true)
+        .map { it.app.effectiveLabel },
+    )
+  }
+
+  @Test
+  fun search_usesComponentKeyAsFinalStableTieBreaker() {
+    val apps = listOf(
+      app("com.example.zeta", "Notes"),
+      app("com.example.alpha", "Notes"),
+    )
+
+    assertEquals(
+      listOf("com.example.alpha", "com.example.zeta"),
+      searchUseCase.search(apps, "notes", includePackageNames = false)
+        .map { it.app.packageName },
+    )
+  }
+
+  @Test
+  fun search_prefersFavoritesWithinTheSameMatchTier() {
+    val apps = listOf(
+      app("com.example.notes", "Notes"),
+      app("com.example.notesplus", "Notes").copy(isFavorite = true),
+    )
+
+    assertEquals(
+      listOf("com.example.notesplus", "com.example.notes"),
+      searchUseCase.search(apps, "notes").map { it.app.packageName },
+    )
+  }
+
 }

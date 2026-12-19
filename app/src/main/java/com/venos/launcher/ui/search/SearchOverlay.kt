@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +65,7 @@ import java.util.Locale
 fun SearchOverlay(
   query: String,
   results: List<SearchResult>,
+  resultsQuery: String = query,
   preferences: LauncherPreferences,
   appsProvider: InstalledAppsProvider,
   onQueryChange: (String) -> Unit,
@@ -73,7 +75,9 @@ fun SearchOverlay(
 ) {
   val focusRequester = remember { FocusRequester() }
   val keyboardController = LocalSoftwareKeyboardController.current
-  var previousQueryLength by remember { mutableStateOf(0) }
+  val resultsAreCurrent = resultsQuery == query
+  var previousQuery by remember { mutableStateOf(query) }
+  var pendingAutoLaunchQuery by remember { mutableStateOf<String?>(null) }
 
   BackHandler {
     keyboardController?.hide()
@@ -86,15 +90,29 @@ fun SearchOverlay(
     }
   }
 
-  LaunchedEffect(query, results, preferences.autoLaunchSingleSearchResult) {
-    val grew = query.length > previousQueryLength
-    previousQueryLength = query.length
+  LaunchedEffect(query) {
+    val grew = query.length > previousQuery.length
+    previousQuery = query
+    pendingAutoLaunchQuery = if (grew && query.length >= 2) query else null
+  }
+
+  // Search results are debounced. Wait until they correspond to the current query
+  // before considering auto-launch, so an old one-result list cannot launch the
+  // wrong app while the user is still typing.
+  LaunchedEffect(
+    resultsQuery,
+    results,
+    pendingAutoLaunchQuery,
+    preferences.autoLaunchSingleSearchResult,
+  ) {
+    val pendingQuery = pendingAutoLaunchQuery
     if (preferences.autoLaunchSingleSearchResult &&
-      grew &&
-      query.length >= 2 &&
+      pendingQuery != null &&
+      resultsQuery == pendingQuery &&
       results.size == 1 &&
       results.first().matchTier.priority <= SearchMatchTier.PREFIX_LABEL.priority
     ) {
+      pendingAutoLaunchQuery = null
       keyboardController?.hide()
       onLaunchApp(results.first().app)
     }
@@ -152,15 +170,19 @@ fun SearchOverlay(
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
           keyboardActions = KeyboardActions(
             onGo = {
-              results.firstOrNull()?.let {
-                keyboardController?.hide()
-                onLaunchApp(it.app)
+              if (resultsAreCurrent) {
+                results.firstOrNull()?.let {
+                  keyboardController?.hide()
+                  onLaunchApp(it.app)
+                }
               }
             },
             onSearch = {
-              results.firstOrNull()?.let {
-                keyboardController?.hide()
-                onLaunchApp(it.app)
+              if (resultsAreCurrent) {
+                results.firstOrNull()?.let {
+                  keyboardController?.hide()
+                  onLaunchApp(it.app)
+                }
               }
             },
           ),
@@ -171,7 +193,16 @@ fun SearchOverlay(
             .testTag("search_input"),
         )
 
-        if (results.isEmpty() && query.isNotBlank()) {
+        if (!resultsAreCurrent && query.isNotBlank()) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(top = 40.dp),
+          ) {
+            CircularProgressIndicator()
+          }
+        } else if (results.isEmpty() && query.isNotBlank()) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
@@ -204,6 +235,7 @@ fun SearchOverlay(
             items(
               items = results,
               key = { it.app.componentKey },
+              contentType = { "search_result" },
             ) { result ->
               val app = result.app
               val displayLabel = when (preferences.textCase) {

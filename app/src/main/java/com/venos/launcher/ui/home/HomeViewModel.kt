@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -39,6 +42,7 @@ data class HomeUiState(
   val widgets: List<LauncherWidgetItem> = emptyList(),
   val isSearchOpen: Boolean = false,
   val searchQuery: String = "",
+  val searchResultsQuery: String = "",
   val searchResults: List<SearchResult> = emptyList(),
   val selectedAppForSheet: AppEntry? = null,
   val selectedAppShortcuts: List<AppShortcutItem> = emptyList(),
@@ -63,40 +67,126 @@ class HomeViewModel(
   private val _toastMessages = MutableSharedFlow<String>(extraBufferCapacity = 4)
   val toastMessages: SharedFlow<String> = _toastMessages.asSharedFlow()
 
-  val uiState: StateFlow<HomeUiState> = combine(
+  // Keep catalog sorting/grouping separate from search input. Typing should not
+  // rebuild the full alphabetical app sections on every key press.
+  private data class HomeBaseState(
+    val catalog: HomeCatalogState,
+    val preferences: LauncherPreferences,
+    val sections: List<AppSection>,
+    val indexLetters: List<String>,
+    val visibleAppsCount: Int,
+  )
+
+  private data class HomeSectionState(
+    val catalog: HomeCatalogState,
+    val sections: List<AppSection>,
+    val indexLetters: List<String>,
+    val visibleAppsCount: Int,
+  )
+
+  // Sorting depends on only two preferences. Keep this projection distinct so
+  // theme, clock, spacing, and other UI-only changes do not regroup the app list.
+  private val sectionConfigFlow = repository.preferencesFlow
+    .map { prefs ->
+      (prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection) to prefs.appSortOption
+    }
+    .distinctUntilChanged()
+
+  private val homeSectionsState = combine(
     repository.homeCatalogFlow,
+    sectionConfigFlow,
+  ) { catalog, sectionConfig ->
+    val sections = sortingUseCase.buildSections(
+      apps = catalog.allApps,
+      hideFavorites = sectionConfig.first,
+      sortOption = sectionConfig.second,
+    )
+    HomeSectionState(
+      catalog = catalog,
+      sections = sections,
+      indexLetters = sortingUseCase.extractIndexLetters(sections),
+      visibleAppsCount = sections.sumOf { it.apps.size },
+    )
+  }
+
+  private val homeBaseState: StateFlow<HomeBaseState> = combine(
+    homeSectionsState,
     repository.preferencesFlow,
+  ) { sectionState, prefs ->
+    HomeBaseState(
+      catalog = sectionState.catalog,
+      preferences = prefs,
+      sections = sectionState.sections,
+      indexLetters = sectionState.indexLetters,
+      visibleAppsCount = sectionState.visibleAppsCount,
+    )
+  }.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.WhileSubscribed(5_000),
+    initialValue = HomeBaseState(
+      catalog = HomeCatalogState(),
+      preferences = LauncherPreferences(),
+      sections = emptyList(),
+      indexLetters = emptyList(),
+      visibleAppsCount = 0,
+    ),
+  )
+
+  private data class SearchResultsState(
+    val query: String,
+    val results: List<SearchResult>,
+  )
+
+  private val debouncedSearchQuery = searchQuery
+    .debounce(120)
+    .distinctUntilChanged()
+
+  // Keep the query and its results in one value. This prevents a brief mismatch
+  // where the UI could pair a new debounced query with the previous result list.
+  private val searchResultsState: StateFlow<SearchResultsState> = combine(
+    homeBaseState,
+    searchOpen,
+    debouncedSearchQuery,
+  ) { base, isSearch, debouncedQuery ->
+    SearchResultsState(
+      query = debouncedQuery,
+      results = if (isSearch) {
+        searchUseCase.search(
+          apps = base.catalog.allApps,
+          rawQuery = debouncedQuery,
+          includeHidden = false,
+          includePackageNames = base.preferences.searchIncludePackageNames,
+        )
+      } else {
+        emptyList()
+      },
+    )
+  }.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.WhileSubscribed(5_000),
+    initialValue = SearchResultsState(query = "", results = emptyList()),
+  )
+
+  val uiState: StateFlow<HomeUiState> = combine(
+    homeBaseState,
     searchOpen,
     searchQuery,
+    searchResultsState,
     selectedAppKey,
     shortcutsForSelected,
     openedFolderId,
   ) { array ->
-    val catalog = array[0] as HomeCatalogState
-    val prefs = array[1] as LauncherPreferences
-    val isSearch = array[2] as Boolean
-    val query = array[3] as String
+    val base = array[0] as HomeBaseState
+    val catalog = base.catalog
+    val prefs = base.preferences
+    val isSearch = array[1] as Boolean
+    val query = array[2] as String
+    val searchState = array[3] as SearchResultsState
     val selectedKey = array[4] as String?
     @Suppress("UNCHECKED_CAST")
     val shortcuts = array[5] as List<AppShortcutItem>
     val folderId = array[6] as Long?
 
-    val sections = sortingUseCase.buildSections(
-      apps = catalog.allApps,
-      hideFavorites = prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection,
-      sortOption = prefs.appSortOption,
-    )
-    val indexLetters = sortingUseCase.extractIndexLetters(sections)
-    val searchResults = if (isSearch) {
-      searchUseCase.search(
-        apps = catalog.allApps,
-        rawQuery = query,
-        includeHidden = false,
-        includePackageNames = prefs.searchIncludePackageNames,
-      )
-    } else {
-      emptyList()
-    }
     val selectedApp = selectedKey?.let { key -> catalog.allApps.firstOrNull { it.componentKey == key } }
     val folder = folderId?.let { id -> catalog.folders.firstOrNull { it.id == id } }
 
@@ -108,13 +198,14 @@ class HomeViewModel(
       favoriteApps = catalog.favoriteApps,
       recentApps = catalog.recentApps.take(prefs.maxRecentApps),
       folders = catalog.folders,
-      sections = sections,
-      indexLetters = indexLetters,
-      allVisibleAppsCount = sections.sumOf { it.apps.size },
+      sections = base.sections,
+      indexLetters = base.indexLetters,
+      allVisibleAppsCount = base.visibleAppsCount,
       widgets = catalog.widgets,
       isSearchOpen = isSearch,
       searchQuery = query,
-      searchResults = searchResults,
+      searchResultsQuery = searchState.query,
+      searchResults = searchState.results,
       selectedAppForSheet = selectedApp,
       selectedAppShortcuts = if (selectedApp != null) shortcuts else emptyList(),
       openedFolder = folder,
