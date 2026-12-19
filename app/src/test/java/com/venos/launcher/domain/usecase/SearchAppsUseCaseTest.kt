@@ -156,6 +156,51 @@ class SearchAppsUseCaseTest {
   }
 
   @Test
+  fun search_matchesAccentedLabelsUsingNormalizedQuery() {
+    val apps = listOf(
+      app("com.example.cafe", "Café Notes"),
+      app("com.example.other", "Other"),
+    )
+
+    val results = searchUseCase.search(apps, "cafe", includePackageNames = false)
+
+    assertEquals(listOf("com.example.cafe"), results.map { it.app.packageName })
+    assertEquals(SearchMatchTier.PREFIX_LABEL, results.single().matchTier)
+  }
+
+  @Test
+  fun search_blankQueryStillExcludesHiddenApps() {
+    val apps = listOf(
+      app("com.example.visible", "Visible"),
+      app("com.example.hidden", "Hidden", isHidden = true),
+    )
+
+    assertEquals(
+      listOf("Visible"),
+      searchUseCase.search(apps, "  ").map { it.app.effectiveLabel },
+    )
+    assertEquals(
+      listOf("Hidden", "Visible"),
+      searchUseCase.search(apps, "  ", includeHidden = true)
+        .map { it.app.effectiveLabel },
+    )
+  }
+
+  @Test
+  fun search_usesComponentKeyAsFinalStableTieBreaker() {
+    val apps = listOf(
+      app("com.example.zeta", "Notes"),
+      app("com.example.alpha", "Notes"),
+    )
+
+    assertEquals(
+      listOf("com.example.alpha", "com.example.zeta"),
+      searchUseCase.search(apps, "notes", includePackageNames = false)
+        .map { it.app.packageName },
+    )
+  }
+
+  @Test
   fun search_prefersFavoritesWithinTheSameMatchTier() {
     val apps = listOf(
       app("com.example.notes", "Notes"),
