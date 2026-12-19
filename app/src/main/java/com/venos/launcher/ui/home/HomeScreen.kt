@@ -306,13 +306,18 @@ fun HomeScreen(
         },
     ) {
       val isWide = maxWidth >= 760.dp
+      // The alphabet index only depends on list structure and the sections
+      // inserted before it. Avoid rebuilding this map for theme, typography,
+      // icon, or other preferences that cannot change item positions.
       val sectionStartIndices = remember(
         uiState.sections,
-        uiState.preferences,
-        uiState.favoriteApps,
-        uiState.folders,
-        uiState.recentApps,
-        uiState.widgets,
+        isWide,
+        prefs.showWidgetsSection,
+        uiState.widgets.isNotEmpty(),
+        prefs.showFavoritesSection,
+        prefs.showRecentApps,
+        uiState.recentApps.isNotEmpty(),
+        prefs.showLetterHeadings,
       ) {
         computeSectionIndices(uiState, isWide)
       }
