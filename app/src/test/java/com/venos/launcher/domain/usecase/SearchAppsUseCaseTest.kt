@@ -140,10 +140,18 @@ class SearchAppsUseCaseTest {
 
     assertEquals("Photo-Editor", searchUseCase.search(apps, "ed", includePackageNames = false).single().app.effectiveLabel)
     assertEquals("Audio_Player", searchUseCase.search(apps, "pl", includePackageNames = false).single().app.effectiveLabel)
-    assertEquals("Google.Photos", searchUseCase.search(apps, "ph", includePackageNames = false).first().app.effectiveLabel)
+    val phResults = searchUseCase.search(apps, "ph", includePackageNames = false)
+    assertEquals(
+      SearchMatchTier.PREFIX_LABEL,
+      phResults.first { it.app.effectiveLabel == "Photo-Editor" }.matchTier,
+    )
+    assertEquals(
+      SearchMatchTier.WORD_PREFIX_LABEL,
+      phResults.first { it.app.effectiveLabel == "Google.Photos" }.matchTier,
+    )
     assertEquals(
       SearchMatchTier.SUBSTRING_LABEL,
-      searchUseCase.search(apps, "ph", includePackageNames = false).first { it.app.effectiveLabel == "Graphite" }.matchTier,
+      phResults.first { it.app.effectiveLabel == "Graphite" }.matchTier,
     )
   }
 
