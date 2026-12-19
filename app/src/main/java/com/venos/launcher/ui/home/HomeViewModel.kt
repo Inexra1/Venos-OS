@@ -88,7 +88,7 @@ class HomeViewModel(
   // theme, clock, spacing, and other UI-only changes do not regroup the app list.
   private val sectionConfigFlow = repository.preferencesFlow
     .map { prefs ->
-      prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection to prefs.appSortOption
+      (prefs.hideFavoritesFromAllApps && prefs.showFavoritesSection) to prefs.appSortOption
     }
     .distinctUntilChanged()
 
