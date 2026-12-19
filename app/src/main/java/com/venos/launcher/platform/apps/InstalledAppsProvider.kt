@@ -69,6 +69,7 @@ class InstalledAppsProvider(
 
   // Bound cached icon memory by bytes rather than entry count. A fixed entry count
   // can consume substantially different amounts of memory across icon dimensions.
+  private val iconCacheLock = Any()
   private val iconCache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap): Int =
       value.width * value.height * 4
@@ -276,20 +277,28 @@ class InstalledAppsProvider(
     return results.values.toList()
   }
 
-  fun getCachedIcon(componentKey: String): ImageBitmap? = iconCache.get(componentKey)
+  fun getCachedIcon(componentKey: String): ImageBitmap? =
+    synchronized(iconCacheLock) { iconCache.get(componentKey) }
 
   suspend fun loadIcon(componentKey: String): ImageBitmap? {
-    iconCache.get(componentKey)?.let { return it }
+    getCachedIcon(componentKey)?.let { return it }
     val parsed = ComponentKey.parse(componentKey) ?: return null
     return withContext(Dispatchers.IO) {
       iconLoadSemaphore.withPermit {
-        iconCache.get(componentKey) ?: run {
+        getCachedIcon(componentKey) ?: run {
+          // Capture the cache generation before querying PackageManager. A package
+          // update during that query must not allow its old icon to be cached again.
+          val revisionAtLoadStart = _iconCacheRevision.value
           val drawable = loadDrawableForComponent(parsed.toComponentName())
-          if (drawable == null) {
-            null
-          } else {
-            drawableToImageBitmap(drawable)?.also { iconCache.put(componentKey, it) }
+          val bitmap = drawable?.let(::drawableToImageBitmap)
+          if (bitmap != null) {
+            synchronized(iconCacheLock) {
+              if (_iconCacheRevision.value == revisionAtLoadStart) {
+                iconCache.put(componentKey, bitmap)
+              }
+            }
           }
+          bitmap
         }
       }
     }
@@ -336,16 +345,16 @@ class InstalledAppsProvider(
   }
 
   private fun evictPackageIcons(packageName: String) {
-    val prefix = "$packageName/"
-    val snapshot = iconCache.snapshot().keys
-    var removedAny = false
-    for (key in snapshot) {
-      if (key.startsWith(prefix)) {
-        iconCache.remove(key)
-        removedAny = true
+    synchronized(iconCacheLock) {
+      val prefix = "$packageName/"
+      val snapshot = iconCache.snapshot().keys
+      for (key in snapshot) {
+        if (key.startsWith(prefix)) {
+          iconCache.remove(key)
+        }
       }
-    }
-    if (removedAny) {
+      // Advance even when no entry is cached: an icon load for this package may
+      // currently be in flight and must not repopulate the cache with stale data.
       _iconCacheRevision.value += 1L
     }
   }
