@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -161,11 +162,17 @@ class SettingsViewModel(
 
   fun importBackupJson(rawJson: String) {
     viewModelScope.launch {
-      val result = repository.importBackupJson(rawJson)
-      if (result.isSuccess) {
-        _messages.emit("Backup imported successfully.")
-      } else {
-        _messages.emit(result.exceptionOrNull()?.message ?: "Invalid backup file.")
+      try {
+        val result = repository.importBackupJson(rawJson)
+        if (result.isSuccess) {
+          _messages.emit("Backup imported successfully.")
+        } else {
+          _messages.emit(result.exceptionOrNull()?.message ?: "Invalid backup file.")
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (error: Exception) {
+        _messages.emit(error.message ?: "Backup could not be imported.")
       }
     }
   }
