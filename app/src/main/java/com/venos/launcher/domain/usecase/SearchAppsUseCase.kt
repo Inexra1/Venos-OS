@@ -18,6 +18,19 @@ data class SearchResult(
   val matchTier: SearchMatchTier,
 )
 
+/**
+ * A catalog snapshot with normalized searchable fields prepared once per catalog
+ * update, rather than once for every keystroke.
+ */
+class SearchIndex internal constructor(internal val entries: List<IndexedApp>)
+
+internal data class IndexedApp(
+  val app: AppEntry,
+  val effectiveLabel: String,
+  val systemLabel: String,
+  val packageName: String,
+)
+
 class SearchAppsUseCase {
 
   fun normalize(text: String): String {
@@ -29,31 +42,57 @@ class SearchAppsUseCase {
       .trim()
   }
 
+  fun index(apps: List<AppEntry>): SearchIndex = SearchIndex(
+    apps.map { app ->
+      IndexedApp(
+        app = app,
+        effectiveLabel = normalize(app.effectiveLabel),
+        systemLabel = if (app.systemLabel == app.effectiveLabel) {
+          ""
+        } else {
+          normalize(app.systemLabel)
+        },
+        packageName = normalize(app.packageName),
+      )
+    }
+  )
+
   fun search(
     apps: List<AppEntry>,
+    rawQuery: String,
+    includeHidden: Boolean = false,
+    includePackageNames: Boolean = true,
+  ): List<SearchResult> = search(
+    index = index(apps),
+    rawQuery = rawQuery,
+    includeHidden = includeHidden,
+    includePackageNames = includePackageNames,
+  )
+
+  fun search(
+    index: SearchIndex,
     rawQuery: String,
     includeHidden: Boolean = false,
     includePackageNames: Boolean = true,
   ): List<SearchResult> {
     val query = normalize(rawQuery)
     if (query.isEmpty()) {
-      val candidates = if (includeHidden) apps else apps.filter { !it.isHidden }
-      return candidates
+      return index.entries.asSequence()
+        .filter { includeHidden || !it.app.isHidden }
         .sortedWith(
-          compareByDescending<AppEntry> { it.lastLaunchedAt ?: 0L }
-            .thenBy { normalize(it.effectiveLabel) }
+          compareByDescending<IndexedApp> { it.app.lastLaunchedAt ?: 0L }
+            .thenBy { it.effectiveLabel }
         )
-        .map { SearchResult(it, SearchMatchTier.PREFIX_LABEL) }
+        .map { SearchResult(it.app, SearchMatchTier.PREFIX_LABEL) }
+        .toList()
     }
 
     val results = mutableListOf<SearchResult>()
-    for (app in apps) {
-      // Skip hidden entries in place rather than allocating a filtered copy of
-      // the complete app catalog on every non-empty search update.
-      if (!includeHidden && app.isHidden) continue
-      val tier = evaluateMatchTier(app, query, includePackageNames)
+    for (entry in index.entries) {
+      if (!includeHidden && entry.app.isHidden) continue
+      val tier = evaluateMatchTier(entry, query, includePackageNames)
       if (tier != null) {
-        results.add(SearchResult(app = app, matchTier = tier))
+        results.add(SearchResult(app = entry.app, matchTier = tier))
       }
     }
 
@@ -67,19 +106,13 @@ class SearchAppsUseCase {
   }
 
   private fun evaluateMatchTier(
-    app: AppEntry,
-    normalizedQuery: String,
+    entry: IndexedApp,
+    query: String,
     includePackageNames: Boolean,
   ): SearchMatchTier? {
-    // Evaluate the effective label and original system label directly. Building
-    // a temporary list for every installed app on each query creates avoidable
-    // short-lived allocations while the user types.
-    val effectiveTier = evaluateLabel(app.effectiveLabel, normalizedQuery)
-    val systemTier = if (app.systemLabel == app.effectiveLabel) {
-      null
-    } else {
-      evaluateLabel(app.systemLabel, normalizedQuery)
-    }
+    val effectiveTier = evaluateLabel(entry.effectiveLabel, query)
+    val systemTier = entry.systemLabel.takeIf { it.isNotEmpty() }
+      ?.let { evaluateLabel(it, query) }
     val bestTier = when {
       effectiveTier == null -> systemTier
       systemTier == null -> effectiveTier
@@ -88,19 +121,14 @@ class SearchAppsUseCase {
     }
 
     if (bestTier != null) return bestTier
-
-    if (includePackageNames) {
-      val pkg = normalize(app.packageName)
-      if (pkg.contains(normalizedQuery)) {
-        return SearchMatchTier.PACKAGE_NAME
-      }
+    if (includePackageNames && entry.packageName.contains(query)) {
+      return SearchMatchTier.PACKAGE_NAME
     }
     return null
   }
 
-  private fun evaluateLabel(rawLabel: String, query: String): SearchMatchTier? {
-    val candidate = normalize(rawLabel)
-    return when {
+  private fun evaluateLabel(candidate: String, query: String): SearchMatchTier? =
+    when {
       candidate == query -> SearchMatchTier.EXACT_LABEL
       candidate.startsWith(query) -> SearchMatchTier.PREFIX_LABEL
       matchesWordPrefix(candidate, query) -> SearchMatchTier.WORD_PREFIX_LABEL
@@ -108,11 +136,8 @@ class SearchAppsUseCase {
       query.length >= 2 && isFuzzySubsequence(query, candidate) -> SearchMatchTier.FUZZY_LABEL
       else -> null
     }
-  }
 
   private fun matchesWordPrefix(label: String, query: String): Boolean {
-    // Scan separators in place instead of allocating a token list for every
-    // installed app on each debounced search update.
     var index = 0
     while (index < label.length) {
       val isWordStart = index == 0 || label[index - 1] == ' ' ||
@@ -128,9 +153,7 @@ class SearchAppsUseCase {
     var qi = 0
     var ti = 0
     while (qi < query.length && ti < target.length) {
-      if (query[qi] == target[ti]) {
-        qi++
-      }
+      if (query[qi] == target[ti]) qi++
       ti++
     }
     return qi == query.length
