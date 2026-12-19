@@ -30,6 +30,35 @@ class BackupFileIOTest {
   }
 
   @Test
+  fun readBackupJson_handlesStreamsThatTemporarilyReturnZeroBytes() {
+    val bytes = """{"status":"ok"}""".toByteArray()
+    val input = object : ByteArrayInputStream(bytes) {
+      private var returnZero = true
+
+      override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (returnZero) {
+          returnZero = false
+          return 0
+        }
+        return super.read(buffer, offset, length)
+      }
+    }
+
+    assertEquals(String(bytes, Charsets.UTF_8), readBackupJson(input, maxBytes = bytes.size))
+  }
+
+  @Test
+  fun readBackupJson_acceptsShortReadsUntilEndOfStream() {
+    val bytes = """{"status":"partial"}""".toByteArray()
+    val input = object : ByteArrayInputStream(bytes) {
+      override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+        super.read(buffer, offset, minOf(length, 2))
+    }
+
+    assertEquals(String(bytes, Charsets.UTF_8), readBackupJson(input, maxBytes = bytes.size))
+  }
+
+  @Test
   fun readBackupJson_rejectsNonPositiveLimit() {
     try {
       readBackupJson(ByteArrayInputStream(byteArrayOf()), maxBytes = 0)
