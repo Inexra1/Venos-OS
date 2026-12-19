@@ -70,6 +70,9 @@ class InstalledAppsProvider(
   // Bound cached icon memory by bytes rather than entry count. A fixed entry count
   // can consume substantially different amounts of memory across icon dimensions.
   private val iconCacheLock = Any()
+  // Package-scoped generations avoid discarding an unrelated app icon load when
+  // another package is installed, removed, or updated.
+  private val packageIconRevisions = mutableMapOf<String, Long>()
   private val iconCache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap): Int =
       value.width * value.height * 4
@@ -288,12 +291,14 @@ class InstalledAppsProvider(
         getCachedIcon(componentKey) ?: run {
           // Capture the cache generation before querying PackageManager. A package
           // update during that query must not allow its old icon to be cached again.
-          val revisionAtLoadStart = _iconCacheRevision.value
+          val packageRevisionAtLoadStart = synchronized(iconCacheLock) {
+            packageIconRevisions[parsed.packageName] ?: 0L
+          }
           val drawable = loadDrawableForComponent(parsed.toComponentName())
           val bitmap = drawable?.let(::drawableToImageBitmap)
           if (bitmap != null) {
             synchronized(iconCacheLock) {
-              if (_iconCacheRevision.value == revisionAtLoadStart) {
+              if ((packageIconRevisions[parsed.packageName] ?: 0L) == packageRevisionAtLoadStart) {
                 iconCache.put(componentKey, bitmap)
               }
             }
@@ -347,6 +352,7 @@ class InstalledAppsProvider(
   private fun evictPackageIcons(packageName: String) {
     synchronized(iconCacheLock) {
       val prefix = "$packageName/"
+      packageIconRevisions[packageName] = (packageIconRevisions[packageName] ?: 0L) + 1L
       val snapshot = iconCache.snapshot().keys
       for (key in snapshot) {
         if (key.startsWith(prefix)) {
