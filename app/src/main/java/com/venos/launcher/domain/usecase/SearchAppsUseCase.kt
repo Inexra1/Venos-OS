@@ -36,8 +36,8 @@ class SearchAppsUseCase {
     includePackageNames: Boolean = true,
   ): List<SearchResult> {
     val query = normalize(rawQuery)
-    val candidates = if (includeHidden) apps else apps.filter { !it.isHidden }
     if (query.isEmpty()) {
+      val candidates = if (includeHidden) apps else apps.filter { !it.isHidden }
       return candidates
         .sortedWith(
           compareByDescending<AppEntry> { it.lastLaunchedAt ?: 0L }
@@ -47,7 +47,10 @@ class SearchAppsUseCase {
     }
 
     val results = mutableListOf<SearchResult>()
-    for (app in candidates) {
+    for (app in apps) {
+      // Skip hidden entries in place rather than allocating a filtered copy of
+      // the complete app catalog on every non-empty search update.
+      if (!includeHidden && app.isHidden) continue
       val tier = evaluateMatchTier(app, query, includePackageNames)
       if (tier != null) {
         results.add(SearchResult(app = app, matchTier = tier))
