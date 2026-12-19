@@ -74,6 +74,7 @@ class HomeViewModel(
     val preferences: LauncherPreferences,
     val sections: List<AppSection>,
     val indexLetters: List<String>,
+    val visibleAppsCount: Int,
   )
 
   private data class HomeSectionState(
@@ -117,6 +118,7 @@ class HomeViewModel(
       preferences = prefs,
       sections = sectionState.sections,
       indexLetters = sectionState.indexLetters,
+      visibleAppsCount = sectionState.visibleAppsCount,
     )
   }.stateIn(
     scope = viewModelScope,
