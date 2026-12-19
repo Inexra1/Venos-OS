@@ -77,8 +77,12 @@ class SearchAppsUseCase {
     } else {
       evaluateLabel(app.systemLabel, normalizedQuery)
     }
-    val bestTier = listOfNotNull(effectiveTier, systemTier)
-      .minByOrNull { it.priority }
+    val bestTier = when {
+      effectiveTier == null -> systemTier
+      systemTier == null -> effectiveTier
+      effectiveTier.priority <= systemTier.priority -> effectiveTier
+      else -> systemTier
+    }
 
     if (bestTier != null) return bestTier
 
