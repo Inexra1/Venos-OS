@@ -289,21 +289,27 @@ class InstalledAppsProvider(
     return withContext(Dispatchers.IO) {
       iconLoadSemaphore.withPermit {
         getCachedIcon(componentKey) ?: run {
-          // Capture the cache generation before querying PackageManager. A package
-          // update during that query must not allow its old icon to be cached again.
-          val packageRevisionAtLoadStart = synchronized(iconCacheLock) {
-            packageIconRevisions[parsed.packageName] ?: 0L
-          }
-          val drawable = loadDrawableForComponent(parsed.toComponentName())
-          val bitmap = drawable?.let(::drawableToImageBitmap)
-          if (bitmap != null) {
-            synchronized(iconCacheLock) {
+          // If the package changes while its icon is being loaded, discard that
+          // result and query again. Merely skipping the cache write is not enough:
+          // the stale bitmap must not be returned to the currently visible row.
+          while (true) {
+            val packageRevisionAtLoadStart = synchronized(iconCacheLock) {
+              packageIconRevisions[parsed.packageName] ?: 0L
+            }
+            val drawable = loadDrawableForComponent(parsed.toComponentName())
+            val bitmap = drawable?.let(::drawableToImageBitmap) ?: return@run null
+            val accepted = synchronized(iconCacheLock) {
               if ((packageIconRevisions[parsed.packageName] ?: 0L) == packageRevisionAtLoadStart) {
                 iconCache.put(componentKey, bitmap)
+                true
+              } else {
+                false
               }
             }
+            if (accepted) return@run bitmap
           }
-          bitmap
+          @Suppress("UNREACHABLE_CODE")
+          null
         }
       }
     }
