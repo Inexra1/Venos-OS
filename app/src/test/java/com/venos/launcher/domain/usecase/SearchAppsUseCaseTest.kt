@@ -138,12 +138,12 @@ class SearchAppsUseCaseTest {
       app("com.example.graph", "Graphite"),
     )
 
-    assertEquals("Photo-Editor", searchUseCase.search(apps, "ed").single().app.effectiveLabel)
-    assertEquals("Audio_Player", searchUseCase.search(apps, "pl").single().app.effectiveLabel)
-    assertEquals("Google.Photos", searchUseCase.search(apps, "ph").first().app.effectiveLabel)
+    assertEquals("Photo-Editor", searchUseCase.search(apps, "ed", includePackageNames = false).single().app.effectiveLabel)
+    assertEquals("Audio_Player", searchUseCase.search(apps, "pl", includePackageNames = false).single().app.effectiveLabel)
+    assertEquals("Google.Photos", searchUseCase.search(apps, "ph", includePackageNames = false).first().app.effectiveLabel)
     assertEquals(
       SearchMatchTier.SUBSTRING_LABEL,
-      searchUseCase.search(apps, "ph").first { it.app.effectiveLabel == "Graphite" }.matchTier,
+      searchUseCase.search(apps, "ph", includePackageNames = false).first { it.app.effectiveLabel == "Graphite" }.matchTier,
     )
   }
 
