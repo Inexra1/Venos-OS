@@ -308,14 +308,14 @@ class LauncherRepository(
     val prefs = preferencesStore.preferences.first()
     val favorites = dao.getFavoritesOnce().map { BackupFavorite(it.componentKey, it.position) }
     val folders = dao.getFoldersOnce()
-    val folderApps = dao.getFoldersOnce().associate { folder ->
-      folder.id to dao.getAppsInFolderOnce(folder.id).map { it.componentKey }
-    }
+    // Fetch memberships in one query instead of issuing one query per folder.
+    val folderAppsById = dao.getFolderAppsOnce()
+      .groupBy({ it.folderId }, { it.componentKey })
     val backupFolders = folders.map { folder ->
       BackupFolder(
         name = folder.name,
         sortOrder = folder.sortOrder,
-        appComponentKeys = folderApps[folder.id].orEmpty(),
+        appComponentKeys = folderAppsById[folder.id].orEmpty(),
       )
     }
     val hidden = dao.getHiddenAppsOnce().map { it.componentKey }
