@@ -87,22 +87,22 @@ class SearchAppsUseCase {
         .toList()
     }
 
-    val results = mutableListOf<SearchResult>()
+    val results = mutableListOf<Pair<IndexedApp, SearchMatchTier>>()
     for (entry in index.entries) {
       if (!includeHidden && entry.app.isHidden) continue
       val tier = evaluateMatchTier(entry, query, includePackageNames)
       if (tier != null) {
-        results.add(SearchResult(app = entry.app, matchTier = tier))
+        results.add(entry to tier)
       }
     }
 
     return results.sortedWith(
-      compareBy<SearchResult> { it.matchTier.priority }
-        .thenByDescending { it.app.isFavorite }
-        .thenByDescending { it.app.lastLaunchedAt ?: 0L }
-        .thenBy { normalize(it.app.effectiveLabel) }
-        .thenBy { it.app.componentKey }
-    )
+      compareBy<Pair<IndexedApp, SearchMatchTier>> { it.second.priority }
+        .thenByDescending { it.first.app.isFavorite }
+        .thenByDescending { it.first.app.lastLaunchedAt ?: 0L }
+        .thenBy { it.first.effectiveLabel }
+        .thenBy { it.first.app.componentKey }
+    ).map { (entry, tier) -> SearchResult(entry.app, tier) }
   }
 
   private fun evaluateMatchTier(
