@@ -385,7 +385,6 @@ class LauncherRepository(
       is BackupValidationResult.Invalid -> Result.failure(IllegalArgumentException(result.reason))
       is BackupValidationResult.Valid -> {
         val backup = result.backup
-        preferencesStore.applyBackupPreferences(backup.preferences)
         val favorites = backup.favorites
           .distinctBy { it.componentKey }
           .sortedBy { it.position }
@@ -410,6 +409,10 @@ class LauncherRepository(
           aliases = aliases,
           recentLaunches = recents,
         )
+        // Room and DataStore cannot share a single transaction. Commit the
+        // database replacement first so a database failure never leaves the
+        // user's preferences changed while their organization data is old.
+        preferencesStore.applyBackupPreferences(backup.preferences)
         Result.success(Unit)
       }
     }
