@@ -146,6 +146,63 @@ class LauncherUiFlowsTest {
   }
 
   @Test
+  fun searchOverlay_doesNotLaunchOrAcceptClicksFromStaleResults() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val appsProvider = InstalledAppsProvider(context)
+    val searchUseCase = SearchAppsUseCase()
+    val notesApp = AppEntry(
+      componentKey = "com.example.notes/com.example.notes.Main",
+      packageName = "com.example.notes",
+      activityName = "com.example.notes.Main",
+      systemLabel = "Notes",
+      customLabel = null,
+      effectiveLabel = "Notes",
+      sortLetter = "N",
+      isFavorite = false,
+      favoritePosition = null,
+      folderIds = emptyList(),
+      isHidden = false,
+      lastLaunchedAt = null,
+      launchCount = 0,
+    )
+    var launched = false
+
+    composeTestRule.setContent {
+      var query by remember { mutableStateOf("n") }
+      // Deliberately keep the result generation label behind the live query to
+      // model the debounce window while the user continues typing.
+      val results = searchUseCase.search(listOf(notesApp), query)
+      VenosTheme(preferences = LauncherPreferences(showAppIcons = false)) {
+        SearchOverlay(
+          query = query,
+          results = results,
+          resultsQuery = "n",
+          preferences = LauncherPreferences(
+            showAppIcons = false,
+            autoLaunchSingleSearchResult = true,
+          ),
+          appsProvider = appsProvider,
+          onQueryChange = { query = it },
+          onLaunchApp = { launched = true },
+          onLongPressApp = {},
+          onClose = {},
+        )
+      }
+    }
+
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("search_input").performTextInput("o")
+    composeTestRule.waitForIdle()
+
+    // A one-result prefix match must not auto-launch until its query is current.
+    assertTrue(!launched)
+    composeTestRule.onNodeWithTag("search_result_com.example.notes").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("search_result_com.example.notes").performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(!launched)
+  }
+
+  @Test
   fun alphabetIndexRail_selectsLetterOnTap() {
     var selectedLetter: String? = null
     composeTestRule.setContent {
