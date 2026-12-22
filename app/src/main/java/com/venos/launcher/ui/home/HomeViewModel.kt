@@ -329,7 +329,7 @@ class HomeViewModel(
 
   fun toggleAppInFolder(folder: LauncherFolder, app: AppEntry) {
     viewModelScope.launch {
-      val isMember = app.componentKey in folder.apps.map { it.componentKey }
+      val isMember = folder.apps.any { it.componentKey == app.componentKey }
       if (isMember) {
         repository.removeAppFromFolder(folder.id, app.componentKey)
       } else {
