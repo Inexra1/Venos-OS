@@ -83,4 +83,34 @@ class LauncherDaoTest {
     assertTrue(dao.getAppsInFolderOnce(folderId).isEmpty())
     assertTrue(dao.getFoldersOnce().isEmpty())
   }
+  @Test
+  fun replaceAllOrganizationData_atomicallyReplacesRestorableData() = runBlocking {
+    dao.addFavoriteAtEnd("com.old/Old")
+    dao.createFolder("Old folder", listOf("com.old/Old"))
+    dao.hideApp(HiddenAppEntity("com.old/Old"))
+    dao.setAlias(AppAliasEntity("com.old/Old", "Old alias"))
+    dao.upsertRecentLaunch(RecentLaunchEntity("com.old/Old", 100L, 2))
+
+    dao.replaceAllOrganizationData(
+      favorites = listOf(FavoriteEntity("com.new/New", 0)),
+      foldersWithApps = listOf(
+        FolderEntity(name = "New folder", sortOrder = 0) to listOf("com.new/New", "com.other/Other"),
+      ),
+      hiddenApps = listOf(HiddenAppEntity("com.hidden/Hidden")),
+      aliases = listOf(AppAliasEntity("com.new/New", "New alias")),
+      recentLaunches = listOf(RecentLaunchEntity("com.new/New", 200L, 3)),
+    )
+
+    assertEquals(listOf("com.new/New"), dao.getFavoritesOnce().map { it.componentKey })
+    val folders = dao.getFoldersOnce()
+    assertEquals(listOf("New folder"), folders.map { it.name })
+    assertEquals(
+      listOf("com.new/New", "com.other/Other"),
+      dao.getAppsInFolderOnce(folders.single().id).map { it.componentKey },
+    )
+    assertEquals(listOf("com.hidden/Hidden"), dao.getHiddenAppsOnce().map { it.componentKey })
+    assertEquals(listOf("New alias"), dao.getAliasesOnce().map { it.customLabel })
+    assertEquals(listOf("com.new/New"), dao.getRecentLaunchesOnce().map { it.componentKey })
+  }
+
 }
