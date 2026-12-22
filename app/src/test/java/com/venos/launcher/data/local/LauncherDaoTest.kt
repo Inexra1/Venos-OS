@@ -83,6 +83,7 @@ class LauncherDaoTest {
     assertTrue(dao.getAppsInFolderOnce(folderId).isEmpty())
     assertTrue(dao.getFoldersOnce().isEmpty())
   }
+
   @Test
   fun replaceAllOrganizationData_atomicallyReplacesRestorableData() = runBlocking {
     dao.addFavoriteAtEnd("com.old/Old")
