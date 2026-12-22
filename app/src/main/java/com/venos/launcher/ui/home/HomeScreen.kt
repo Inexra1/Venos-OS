@@ -101,6 +101,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -821,7 +824,23 @@ private fun HomeHeaderBlock(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+  var isScreenStarted by remember(lifecycleOwner) {
+    mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+  }
   var now by remember { mutableStateOf(LocalDateTime.now()) }
+
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_START -> isScreenStarted = true
+        Lifecycle.Event.ON_STOP -> isScreenStarted = false
+        else -> Unit
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
 
   DisposableEffect(context) {
     val receiver = object : BroadcastReceiver() {
@@ -843,7 +862,8 @@ private fun HomeHeaderBlock(
     }
   }
 
-  LaunchedEffect(preferences.showClockSeconds) {
+  LaunchedEffect(preferences.showClock, preferences.showClockSeconds, isScreenStarted) {
+    if (!preferences.showClock || !isScreenStarted) return@LaunchedEffect
     while (true) {
       now = LocalDateTime.now()
       val delayMs = if (preferences.showClockSeconds) {
