@@ -45,6 +45,8 @@ sealed class AppsLoadState {
   data class Error(val message: String) : AppsLoadState()
 }
 
+private const val MAX_ICON_LOAD_REVISION_RETRIES = 2
+
 class InstalledAppsProvider(
   private val context: Context,
 ) {
@@ -289,10 +291,10 @@ class InstalledAppsProvider(
     return withContext(Dispatchers.IO) {
       iconLoadSemaphore.withPermit {
         getCachedIcon(componentKey) ?: run {
-          // If the package changes while its icon is being loaded, discard that
-          // result and query again. Merely skipping the cache write is not enough:
-          // the stale bitmap must not be returned to the currently visible row.
-          while (true) {
+          // A package update can invalidate an in-flight icon load. Retry once
+          // to avoid returning stale pixels, but keep package churn from holding
+          // an icon-load permit indefinitely.
+          repeat(MAX_ICON_LOAD_REVISION_RETRIES) {
             val packageRevisionAtLoadStart = synchronized(iconCacheLock) {
               packageIconRevisions[parsed.packageName] ?: 0L
             }
@@ -308,7 +310,6 @@ class InstalledAppsProvider(
             }
             if (accepted) return@run bitmap
           }
-          @Suppress("UNREACHABLE_CODE")
           null
         }
       }
