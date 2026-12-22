@@ -48,7 +48,9 @@ import com.venos.launcher.ui.settings.SettingsScreen
 import com.venos.launcher.ui.settings.SettingsViewModel
 import com.venos.launcher.ui.theme.VenosTheme
 import com.venos.launcher.ui.widgets.WidgetsManagementScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 object VenosRoutes {
   const val ONBOARDING = "onboarding"
@@ -203,11 +205,13 @@ private fun VenosNavHost(
     if (uri != null) {
       scope.launch {
         try {
-          val json = settingsViewModel.exportBackupJson()
-          val output = activity.contentResolver.openOutputStream(uri)
-            ?: throw java.io.IOException("Could not open the selected backup destination.")
-          output.bufferedWriter(Charsets.UTF_8).use { writer ->
-            writer.write(json)
+          withContext(Dispatchers.IO) {
+            val json = settingsViewModel.exportBackupJson()
+            val output = activity.contentResolver.openOutputStream(uri)
+              ?: throw java.io.IOException("Could not open the selected backup destination.")
+            output.bufferedWriter(Charsets.UTF_8).use { writer ->
+              writer.write(json)
+            }
           }
           settingsSnackbar.showSnackbar("Backup exported.")
         } catch (e: Exception) {
@@ -223,10 +227,12 @@ private fun VenosNavHost(
     if (uri != null) {
       scope.launch {
         try {
-          val input = activity.contentResolver.openInputStream(uri)
-            ?: throw java.io.IOException("Could not open the selected backup file.")
-          val content = input.use { stream ->
-            com.venos.launcher.util.readBackupJson(stream)
+          val content = withContext(Dispatchers.IO) {
+            val input = activity.contentResolver.openInputStream(uri)
+              ?: throw java.io.IOException("Could not open the selected backup file.")
+            input.use { stream ->
+              com.venos.launcher.util.readBackupJson(stream)
+            }
           }
           settingsViewModel.importBackupJson(content)
         } catch (e: Exception) {
