@@ -15,6 +15,7 @@ import com.venos.launcher.domain.usecase.AppSortingAndGroupingUseCase
 import com.venos.launcher.domain.usecase.SearchAppsUseCase
 import com.venos.launcher.domain.usecase.SearchIndex
 import com.venos.launcher.domain.usecase.SearchResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -111,7 +113,7 @@ class HomeViewModel(
       visibleAppsCount = sections.sumOf { it.apps.size },
       searchIndex = searchUseCase.index(catalog.allApps),
     )
-  }
+  }.flowOn(Dispatchers.Default)
 
   private val homeBaseState: StateFlow<HomeBaseState> = combine(
     homeSectionsState,
@@ -167,7 +169,7 @@ class HomeViewModel(
         emptyList()
       },
     )
-  }.stateIn(
+  }.flowOn(Dispatchers.Default).stateIn(
     scope = viewModelScope,
     started = SharingStarted.WhileSubscribed(5_000),
     initialValue = SearchResultsState(query = "", results = emptyList()),
