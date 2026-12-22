@@ -842,22 +842,26 @@ private fun HomeHeaderBlock(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
-  DisposableEffect(context) {
-    val receiver = object : BroadcastReceiver() {
-      override fun onReceive(c: Context?, intent: Intent?) {
-        now = LocalDateTime.now()
+  DisposableEffect(context, isScreenStarted) {
+    if (!isScreenStarted) {
+      onDispose {}
+    } else {
+      val receiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, intent: Intent?) {
+          now = LocalDateTime.now()
+        }
       }
-    }
-    val filter = IntentFilter().apply {
-      addAction(Intent.ACTION_TIME_TICK)
-      addAction(Intent.ACTION_TIME_CHANGED)
-      addAction(Intent.ACTION_TIMEZONE_CHANGED)
-    }
-    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-    onDispose {
-      try {
-        context.unregisterReceiver(receiver)
-      } catch (_: IllegalArgumentException) {
+      val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_TIME_TICK)
+        addAction(Intent.ACTION_TIME_CHANGED)
+        addAction(Intent.ACTION_TIMEZONE_CHANGED)
+      }
+      ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+      onDispose {
+        try {
+          context.unregisterReceiver(receiver)
+        } catch (_: IllegalArgumentException) {
+        }
       }
     }
   }
