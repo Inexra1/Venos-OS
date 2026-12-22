@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -194,15 +195,10 @@ fun SearchOverlay(
         )
 
         if (!resultsAreCurrent && query.isNotBlank()) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .fillMaxWidth()
-              .padding(top = 40.dp),
-          ) {
-            CircularProgressIndicator()
-          }
-        } else if (results.isEmpty() && query.isNotBlank()) {
+          LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (resultsAreCurrent && results.isEmpty() && query.isNotBlank()) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
@@ -255,6 +251,7 @@ fun SearchOverlay(
                     ),
                   )
                   .combinedClickable(
+                    enabled = resultsAreCurrent,
                     onClick = {
                       keyboardController?.hide()
                       onLaunchApp(app)
