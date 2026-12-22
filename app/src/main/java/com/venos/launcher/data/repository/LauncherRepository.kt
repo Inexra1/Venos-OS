@@ -25,9 +25,11 @@ import com.venos.launcher.domain.usecase.BackupValidator
 import com.venos.launcher.platform.apps.AppsLoadState
 import com.venos.launcher.platform.apps.InstalledAppsProvider
 import com.venos.launcher.platform.widgets.VenosAppWidgetHost
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 data class HomeCatalogState(
@@ -193,7 +195,7 @@ class LauncherRepository(
         )
       }
     }
-  }
+  }.flowOn(Dispatchers.Default)
 
   suspend fun updatePreferences(transform: (LauncherPreferences) -> LauncherPreferences) {
     preferencesStore.update(transform)
