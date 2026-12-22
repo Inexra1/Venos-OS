@@ -8,6 +8,15 @@ import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+data class BackupOrganizationSnapshot(
+  val favorites: List<FavoriteEntity>,
+  val folders: List<FolderEntity>,
+  val folderApps: List<FolderAppEntity>,
+  val hiddenApps: List<HiddenAppEntity>,
+  val aliases: List<AppAliasEntity>,
+  val recentLaunches: List<RecentLaunchEntity>,
+)
+
 @Dao
 interface LauncherDao {
 
@@ -252,6 +261,19 @@ interface LauncherDao {
       updateWidgetPlacements(updated)
     }
   }
+
+  // Read all backup-managed tables under one Room transaction so an export
+  // cannot combine rows from different points in a concurrent edit.
+  @Transaction
+  suspend fun getBackupOrganizationSnapshot(): BackupOrganizationSnapshot =
+    BackupOrganizationSnapshot(
+      favorites = getFavoritesOnce(),
+      folders = getFoldersOnce(),
+      folderApps = getFolderAppsOnce(),
+      hiddenApps = getHiddenAppsOnce(),
+      aliases = getAliasesOnce(),
+      recentLaunches = getRecentLaunchesOnce(),
+    )
 
   // Atomic Reset & Restore
   @Transaction
