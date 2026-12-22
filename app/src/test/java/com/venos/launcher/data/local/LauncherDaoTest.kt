@@ -114,4 +114,22 @@ class LauncherDaoTest {
     assertEquals(listOf("com.new/New"), dao.getRecentLaunchesOnce().map { it.componentKey })
   }
 
+  @Test
+  fun backupSnapshot_containsAllOrganizationTables() = runBlocking {
+    val folderId = dao.createFolder("Snapshot", listOf("com.example/Main"))
+    dao.addFavoriteAtEnd("com.example/Main")
+    dao.hideApp(HiddenAppEntity("com.hidden/Main"))
+    dao.setAlias(AppAliasEntity("com.example/Main", "Example"))
+    dao.upsertRecentLaunch(RecentLaunchEntity("com.example/Main", 500L, 4))
+
+    val snapshot = dao.getBackupOrganizationSnapshot()
+
+    assertEquals(listOf("com.example/Main"), snapshot.favorites.map { it.componentKey })
+    assertEquals(listOf("Snapshot"), snapshot.folders.map { it.name })
+    assertEquals(listOf(folderId to "com.example/Main"), snapshot.folderApps.map { it.folderId to it.componentKey })
+    assertEquals(listOf("com.hidden/Main"), snapshot.hiddenApps.map { it.componentKey })
+    assertEquals(listOf("Example"), snapshot.aliases.map { it.customLabel })
+    assertEquals(listOf(4), snapshot.recentLaunches.map { it.launchCount })
+  }
+
 }
