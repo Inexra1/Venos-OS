@@ -297,21 +297,20 @@ class LauncherRepository(
 
   suspend fun exportBackupJson(): String {
     val prefs = preferencesStore.preferences.first()
-    val favorites = dao.getFavoritesOnce().map { BackupFavorite(it.componentKey, it.position) }
-    val folders = dao.getFoldersOnce()
-    // Fetch memberships in one query instead of issuing one query per folder.
-    val folderAppsById = dao.getFolderAppsOnce()
+    val snapshot = dao.getBackupOrganizationSnapshot()
+    val favorites = snapshot.favorites.map { BackupFavorite(it.componentKey, it.position) }
+    val folderAppsById = snapshot.folderApps
       .groupBy({ it.folderId }, { it.componentKey })
-    val backupFolders = folders.map { folder ->
+    val backupFolders = snapshot.folders.map { folder ->
       BackupFolder(
         name = folder.name,
         sortOrder = folder.sortOrder,
         appComponentKeys = folderAppsById[folder.id].orEmpty(),
       )
     }
-    val hidden = dao.getHiddenAppsOnce().map { it.componentKey }
-    val aliases = dao.getAliasesOnce().map { BackupAlias(it.componentKey, it.customLabel) }
-    val recents = dao.getRecentLaunchesOnce().map {
+    val hidden = snapshot.hiddenApps.map { it.componentKey }
+    val aliases = snapshot.aliases.map { BackupAlias(it.componentKey, it.customLabel) }
+    val recents = snapshot.recentLaunches.map {
       BackupRecentLaunch(it.componentKey, it.lastLaunchedAt, it.launchCount)
     }
 
