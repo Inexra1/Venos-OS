@@ -82,6 +82,8 @@ class LauncherRepository(
     )
   }
 
+  // WidgetManager calls are Binder IPC; keep them on IO rather than the UI
+  // dispatcher or the CPU dispatcher used for catalog transformations.
   val widgetsFlow: Flow<List<LauncherWidgetItem>> = dao.observeWidgetPlacements().map { list ->
     list.map { entity ->
       val info = widgetHost.getBoundProviderInfo(entity.appWidgetId)
@@ -95,13 +97,13 @@ class LauncherRepository(
         isAvailable = info != null,
       )
     }
-  }
+  }.flowOn(Dispatchers.IO)
 
   val homeCatalogFlow: Flow<HomeCatalogState> = combine(
     appsProvider.appsState,
     orgSnapshotFlow,
-    dao.observeWidgetPlacements(),
-  ) { appsLoadState, org, widgetEntities ->
+    widgetsFlow,
+  ) { appsLoadState, org, widgets ->
     when (appsLoadState) {
       is AppsLoadState.Loading -> HomeCatalogState(isLoading = true)
       is AppsLoadState.Error -> HomeCatalogState(
@@ -167,19 +169,6 @@ class LauncherRepository(
             name = folder.name,
             sortOrder = folder.sortOrder,
             apps = memberApps,
-          )
-        }
-
-        val widgets = widgetEntities.map { entity ->
-          val info = widgetHost.getBoundProviderInfo(entity.appWidgetId)
-          LauncherWidgetItem(
-            appWidgetId = entity.appWidgetId,
-            providerPackage = entity.providerPackage,
-            providerClass = entity.providerClass,
-            label = entity.label,
-            sortOrder = entity.sortOrder,
-            heightDp = entity.heightDp,
-            isAvailable = info != null,
           )
         }
 
