@@ -419,7 +419,9 @@ class LauncherRepository(
   }
 
   suspend fun resetAllToDefaults() {
-    preferencesStore.resetToDefaults(keepOnboardingCompleted = true)
+    // Keep preferences unchanged if the Room reset fails. Room and DataStore
+    // cannot participate in one transaction, so clear the database first.
     dao.clearAllUserOrganization()
+    preferencesStore.resetToDefaults(keepOnboardingCompleted = true)
   }
 }
