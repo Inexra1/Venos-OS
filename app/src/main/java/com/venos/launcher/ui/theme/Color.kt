@@ -4,20 +4,20 @@ import androidx.compose.ui.graphics.Color
 import com.venos.launcher.domain.model.AccentColor
 
 // Light base palette — warm alabaster paper & deep slate ink
-val VenosLightBackground = Color(0xFFF7F6F2)
-val VenosLightSurface = Color(0xFFF0EFE9)
-val VenosLightSurfaceHigh = Color(0xFFE7E5DD)
-val VenosLightOnSurface = Color(0xFF171A1F)
-val VenosLightOnSurfaceVariant = Color(0xFF555B64)
-val VenosLightOutline = Color(0xFFC9C7BD)
+val VenosLightBackground = Color(0xFFF7F9FD)
+val VenosLightSurface = Color(0xFFF0F4F9)
+val VenosLightSurfaceHigh = Color(0xFFE9EEF4)
+val VenosLightOnSurface = Color(0xFF2C3339)
+val VenosLightOnSurfaceVariant = Color(0xFF586066)
+val VenosLightOutline = Color(0xFFABB3B9)
 
 // Dark base palette — calm nocturnal slate
-val VenosDarkBackground = Color(0xFF111419)
-val VenosDarkSurface = Color(0xFF191E25)
-val VenosDarkSurfaceHigh = Color(0xFF232933)
-val VenosDarkOnSurface = Color(0xFFF0EFEA)
-val VenosDarkOnSurfaceVariant = Color(0xFFA7AFB9)
-val VenosDarkOutline = Color(0xFF39414E)
+val VenosDarkBackground = Color(0xFF0B0F11)
+val VenosDarkSurface = Color(0xFF0F1417)
+val VenosDarkSurfaceHigh = Color(0xFF151A1E)
+val VenosDarkOnSurface = Color(0xFFDFE6ED)
+val VenosDarkOnSurfaceVariant = Color(0xFFA4ACB3)
+val VenosDarkOutline = Color(0xFF41494E)
 
 // True-black AMOLED surface overrides
 val VenosAmoledBackground = Color(0xFF000000)
@@ -69,15 +69,25 @@ data class AccentPalette(
 )
 
 fun accentPaletteFor(accent: AccentColor): AccentPalette = when (accent) {
-  AccentColor.DYNAMIC, AccentColor.SAGE -> AccentPalette(
-    lightPrimary = Color(0xFF2E6B62),
-    lightOnPrimary = Color(0xFFFFFFFF),
-    lightContainer = Color(0xFFCEE8E3),
-    lightOnContainer = Color(0xFF0E3731),
-    darkPrimary = Color(0xFF81C7BD),
-    darkOnPrimary = Color(0xFF063731),
-    darkContainer = Color(0xFF184D46),
-    darkOnContainer = Color(0xFFC3EDE6),
+  AccentColor.DYNAMIC -> AccentPalette(
+    lightPrimary = Color(0xFF2F6582),
+    lightOnPrimary = Color(0xFFF4F9FF),
+    lightContainer = Color(0xFFA7DBFD),
+    lightOnContainer = Color(0xFF114E6A),
+    darkPrimary = Color(0xFFA5CCE5),
+    darkOnPrimary = Color(0xFF1C4459),
+    darkContainer = Color(0xFF31576D),
+    darkOnContainer = Color(0xFFC7E8FF),
+  )
+  AccentColor.SAGE -> AccentPalette(
+    lightPrimary = Color(0xFF2F6582),
+    lightOnPrimary = Color(0xFFF4F9FF),
+    lightContainer = Color(0xFFA7DBFD),
+    lightOnContainer = Color(0xFF114E6A),
+    darkPrimary = Color(0xFFA5CCE5),
+    darkOnPrimary = Color(0xFF1C4459),
+    darkContainer = Color(0xFF31576D),
+    darkOnContainer = Color(0xFFC7E8FF),
   )
   AccentColor.TEAL -> AccentPalette(
     lightPrimary = Color(0xFF0F6D80),
