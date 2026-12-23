@@ -36,14 +36,14 @@ val LocalReducedMotion = compositionLocalOf { false }
 
 private fun shapesForCornerStyle(style: SurfaceCornerStyle): Shapes = when (style) {
   SurfaceCornerStyle.SHARP -> Shapes(
-    small = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(6.dp),
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(12.dp),
   )
   SurfaceCornerStyle.SOFT -> Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
   )
   SurfaceCornerStyle.PILLOW -> Shapes(
     small = RoundedCornerShape(16.dp),
