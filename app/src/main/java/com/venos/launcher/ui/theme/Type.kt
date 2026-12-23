@@ -68,10 +68,10 @@ fun buildVenosTypography(
   return Typography(
     displayLarge = TextStyle(
       fontFamily = displayFont,
-      fontWeight = FontWeight.Light,
-      fontSize = (54f * s).sp,
-      lineHeight = (60f * s).sp,
-      letterSpacing = (-1.0).sp,
+      fontWeight = headingWeight,
+      fontSize = (48f * s).sp,
+      lineHeight = (54f * s).sp,
+      letterSpacing = (-0.75).sp,
     ),
     displaySmall = TextStyle(
       fontFamily = displayFont,
@@ -95,7 +95,7 @@ fun buildVenosTypography(
     titleMedium = TextStyle(
       fontFamily = bodyFont,
       fontWeight = primaryWeight,
-      fontSize = (18f * s).sp,
+      fontSize = (16f * s).sp,
       lineHeight = (24f * s).sp,
     ),
     bodyLarge = TextStyle(
