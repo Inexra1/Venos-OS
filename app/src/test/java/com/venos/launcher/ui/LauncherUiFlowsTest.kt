@@ -2,6 +2,7 @@ package com.venos.launcher.ui
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -171,7 +172,7 @@ class LauncherUiFlowsTest {
       var query by remember { mutableStateOf("n") }
       // Deliberately keep the result generation label behind the live query to
       // model the debounce window while the user continues typing.
-      val results = searchUseCase.search(listOf(notesApp), query)
+      val results = searchUseCase.search(listOf(notesApp), "n")
       VenosTheme(preferences = LauncherPreferences(showAppIcons = false)) {
         SearchOverlay(
           query = query,
@@ -197,8 +198,7 @@ class LauncherUiFlowsTest {
     // A one-result prefix match must not auto-launch until its query is current.
     assertTrue(!launched)
     composeTestRule.onNodeWithTag("search_result_com.example.notes").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("search_result_com.example.notes").performClick()
-    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("search_result_com.example.notes").assertIsNotEnabled()
     assertTrue(!launched)
   }
 
