@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -89,21 +91,21 @@ fun HiddenAppsScreen(
         ) {
           items(hiddenApps, key = { it.componentKey }) { app ->
             Surface(
-              shape = MaterialTheme.shapes.medium,
-              color = MaterialTheme.colorScheme.surface,
+              shape = RectangleShape,
+              color = MaterialTheme.colorScheme.background,
               modifier = Modifier.fillMaxWidth(),
             ) {
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .padding(horizontal = 14.dp, vertical = 12.dp),
+                  .padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
                 AppIconView(
                   componentKey = app.componentKey,
                   label = app.effectiveLabel,
-                  iconSize = 36.dp,
+                  iconSize = 32.dp,
                   appsProvider = appsProvider,
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -121,6 +123,12 @@ fun HiddenAppsScreen(
                   Icon(Icons.Outlined.Visibility, contentDescription = null)
                   Text(" Unhide")
                 }
+              }
+              if (app != hiddenApps.lastOrNull()) {
+                HorizontalDivider(
+                  color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                  thickness = 0.7.dp,
+                )
               }
             }
           }
