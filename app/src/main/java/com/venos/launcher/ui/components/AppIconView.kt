@@ -47,7 +47,10 @@ fun AppIconView(
   iconShape: IconShapeOption = IconShapeOption.SQUIRCLE,
   monochrome: Boolean = false,
 ) {
-  val iconCacheRevision by appsProvider.iconCacheRevision.collectAsState()
+  val iconRevisionFlow = remember(componentKey, appsProvider) {
+    appsProvider.iconRevision(componentKey)
+  }
+  val iconCacheRevision by iconRevisionFlow.collectAsState()
   var bitmap by remember(componentKey) {
     mutableStateOf<ImageBitmap?>(appsProvider.getCachedIcon(componentKey))
   }
