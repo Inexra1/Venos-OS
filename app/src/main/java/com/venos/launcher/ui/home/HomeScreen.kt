@@ -784,16 +784,10 @@ private fun AllAppsPane(
             key = { it.componentKey },
             contentType = { "app_row" },
           ) { app ->
-            Column(
-              modifier = Modifier.animateItem(
-                fadeInSpec = tween(180),
-                fadeOutSpec = tween(140),
-                placementSpec = spring(
-                  dampingRatio = Spring.DampingRatioNoBouncy,
-                  stiffness = Spring.StiffnessMediumLow,
-                ),
-              ),
-            ) {
+            // Keep the large app catalog static during first composition and
+            // preference-driven updates; per-row placement/fade animations add
+            // avoidable work on lower-powered devices.
+            Column {
               AppListRow(
                 app = app,
                 preferences = prefs,
