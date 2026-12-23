@@ -75,6 +75,7 @@ class InstalledAppsProvider(
   // Package-scoped generations avoid discarding an unrelated app icon load when
   // another package is installed, removed, or updated.
   private val packageIconRevisions = mutableMapOf<String, Long>()
+  private val packageIconRevisionFlows = mutableMapOf<String, MutableStateFlow<Long>>()
   private val iconCache = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
     override fun sizeOf(key: String, value: ImageBitmap): Int =
       value.width * value.height * 4
@@ -82,9 +83,6 @@ class InstalledAppsProvider(
 
   private val _appsState = MutableStateFlow<AppsLoadState>(AppsLoadState.Loading)
   val appsState: StateFlow<AppsLoadState> = _appsState.asStateFlow()
-  private val _iconCacheRevision = MutableStateFlow(0L)
-  val iconCacheRevision: StateFlow<Long> = _iconCacheRevision.asStateFlow()
-
   private var registered = false
   private var callbackRegistered = false
   private var receiverRegistered = false
@@ -285,6 +283,18 @@ class InstalledAppsProvider(
   fun getCachedIcon(componentKey: String): ImageBitmap? =
     synchronized(iconCacheLock) { iconCache.get(componentKey) }
 
+  // Each icon observes only its own package. Updating one app must not trigger
+  // every visible icon in the launcher to reload and recompose.
+  fun iconRevision(componentKey: String): StateFlow<Long> {
+    val packageName = ComponentKey.parse(componentKey)?.packageName
+      ?: return MutableStateFlow(0L).asStateFlow()
+    return synchronized(iconCacheLock) {
+      packageIconRevisionFlows.getOrPut(packageName) {
+        MutableStateFlow(packageIconRevisions[packageName] ?: 0L)
+      }.asStateFlow()
+    }
+  }
+
   suspend fun loadIcon(componentKey: String): ImageBitmap? {
     getCachedIcon(componentKey)?.let { return it }
     val parsed = ComponentKey.parse(componentKey) ?: return null
@@ -317,24 +327,27 @@ class InstalledAppsProvider(
   }
 
   private fun loadDrawableForComponent(componentName: ComponentName): Drawable? {
+    // Resolve the exact activity directly first. Calling getActivityList(package)
+    // for every row repeatedly enumerates that package's launcher activities.
     try {
-      val list = launcherApps?.getActivityList(componentName.packageName, currentUser).orEmpty()
-      val match = list.firstOrNull { it.componentName == componentName }
+      return packageManager.getActivityIcon(componentName)
+    } catch (_: Exception) {
+      // Some launchers expose an activity icon only through LauncherApps.
+    }
+    try {
+      val match = launcherApps
+        ?.getActivityList(componentName.packageName, currentUser)
+        ?.firstOrNull { it.componentName == componentName }
       if (match != null) {
-        val density = appContext.resources.displayMetrics.densityDpi
-        return match.getBadgedIcon(density)
+        return match.getBadgedIcon(appContext.resources.displayMetrics.densityDpi)
       }
     } catch (_: Exception) {
-      // Fallback to PackageManager below
+      // Fall back to the application icon below.
     }
     return try {
-      packageManager.getActivityIcon(componentName)
+      packageManager.getApplicationIcon(componentName.packageName)
     } catch (_: Exception) {
-      try {
-        packageManager.getApplicationIcon(componentName.packageName)
-      } catch (_: Exception) {
-        null
-      }
+      null
     }
   }
 
@@ -359,7 +372,9 @@ class InstalledAppsProvider(
   private fun evictPackageIcons(packageName: String) {
     synchronized(iconCacheLock) {
       val prefix = "$packageName/"
-      packageIconRevisions[packageName] = (packageIconRevisions[packageName] ?: 0L) + 1L
+      val nextRevision = (packageIconRevisions[packageName] ?: 0L) + 1L
+      packageIconRevisions[packageName] = nextRevision
+      packageIconRevisionFlows[packageName]?.value = nextRevision
       val snapshot = iconCache.snapshot().keys
       for (key in snapshot) {
         if (key.startsWith(prefix)) {
@@ -368,7 +383,6 @@ class InstalledAppsProvider(
       }
       // Advance even when no entry is cached: an icon load for this package may
       // currently be in flight and must not repopulate the cache with stale data.
-      _iconCacheRevision.value += 1L
     }
   }
 
