@@ -1,9 +1,6 @@
 package com.venos.launcher.ui.search
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -241,14 +238,6 @@ fun SearchOverlay(
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .animateItem(
-                    fadeInSpec = tween(160),
-                    fadeOutSpec = tween(120),
-                    placementSpec = spring(
-                      dampingRatio = Spring.DampingRatioNoBouncy,
-                      stiffness = Spring.StiffnessMediumLow,
-                    ),
-                  )
                   .combinedClickable(
                     enabled = resultsAreCurrent,
                     onClick = {
