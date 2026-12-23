@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -116,9 +118,9 @@ fun FavoritesManagementScreen(
           ) { index, app ->
             val isDragging = draggingIndex == index
             Surface(
-              shape = MaterialTheme.shapes.medium,
-              color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
-              tonalElevation = if (isDragging) 6.dp else 1.dp,
+              shape = RectangleShape,
+              color = if (isDragging) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.background,
+              tonalElevation = 0.dp,
               modifier = Modifier
                 .fillMaxWidth()
                 .zIndex(if (isDragging) 1f else 0f)
@@ -165,7 +167,7 @@ fun FavoritesManagementScreen(
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
-                  .padding(horizontal = 12.dp, vertical = 10.dp),
+                  .padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
@@ -177,7 +179,7 @@ fun FavoritesManagementScreen(
                 AppIconView(
                   componentKey = app.componentKey,
                   label = app.effectiveLabel,
-                  iconSize = 36.dp,
+                  iconSize = 32.dp,
                   appsProvider = appsProvider,
                 )
                 Text(
@@ -215,6 +217,12 @@ fun FavoritesManagementScreen(
                 ) {
                   Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_remove_favorite))
                 }
+              }
+              if (index < favorites.lastIndex) {
+                HorizontalDivider(
+                  color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                  thickness = 0.7.dp,
+                )
               }
             }
           }
