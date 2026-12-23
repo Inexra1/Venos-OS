@@ -96,13 +96,13 @@ fun buildVenosTypography(
       fontFamily = bodyFont,
       fontWeight = primaryWeight,
       fontSize = (16f * s).sp,
-      lineHeight = (24f * s).sp,
+      lineHeight = (22f * s).sp,
     ),
     bodyLarge = TextStyle(
       fontFamily = bodyFont,
       fontWeight = primaryWeight,
       fontSize = (16f * s).sp,
-      lineHeight = (22f * s).sp,
+      lineHeight = (24f * s).sp,
     ),
     bodyMedium = TextStyle(
       fontFamily = bodyFont,
